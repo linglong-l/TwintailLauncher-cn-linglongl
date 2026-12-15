@@ -18,6 +18,7 @@ pub async fn list_settings<R: Runtime>(app: AppHandle<R>) -> Option<GlobalSettin
         let s = settings.unwrap();
         // Ensure fischl's global limiter is synced with persisted settings (value in KB/s).
         fischl::utils::downloader::set_global_download_speed_limit_kb(s.download_speed_limit.max(0) as u64);
+        crate::utils::github::set_mirror_prefix(s.github_mirror_prefix.clone());
         Some(s)
     } else {
         None
@@ -29,6 +30,13 @@ pub fn update_settings_download_speed_limit_cmd<R: Runtime>(app: AppHandle<R>, s
     let clamped = speed_limit.max(0);
     update_settings_download_speed_limit(&app, clamped);
     fischl::utils::downloader::set_global_download_speed_limit_kb(clamped as u64);
+    Some(true)
+}
+
+#[tauri::command]
+pub fn update_settings_github_mirror_prefix<R: Runtime>(app: AppHandle<R>, path: String) -> Option<bool> {
+    crate::utils::db_manager::update_settings_github_mirror_prefix(&app, path.clone());
+    crate::utils::github::set_mirror_prefix(path);
     Some(true)
 }
 

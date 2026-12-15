@@ -530,6 +530,11 @@
         "label": "游戏启动后的行为",
         "minimize": "最小化到系统托盘"
       },
+      "github_mirror": {
+        "description": "用于加速 GitHub 下载的前缀。留空表示始终直连。",
+        "help": "该前缀会替换 https://github.com。每次将经镜像下载前都会强制询问，且无法关闭。",
+        "label": "GitHub 镜像前缀"
+      },
       "title": "常规选项"
     },
     "linux": {

@@ -135,6 +135,14 @@ export default function SettingsPage({ settings, fetchSettings, setCurrentPage, 
                                 options={availableLocales}
                                 onChange={(val) => updateSetting("app_lang", val)}
                             />
+                            <ModernInput
+                                label={translate("launcher_settings.general.github_mirror.label")}
+                                description={translate("launcher_settings.general.github_mirror.description")}
+                                helpText={translate("launcher_settings.general.github_mirror.help")}
+                                placeholder="https://v4.gh-proxy.org/https://github.com"
+                                value={settings.github_mirror_prefix ?? ""}
+                                onChange={(e) => updateSetting("github_mirror_prefix", e.target.value)}
+                            />
                             {/*<ModernToggle
                                 label="Auto-update 3rd Party Repos"
                                 description="Automatically update third-party repositories and their manifests on startup."

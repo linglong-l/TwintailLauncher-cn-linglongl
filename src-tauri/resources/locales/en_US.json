@@ -530,6 +530,11 @@
         "label": "After Game Launch",
         "minimize": "Minimize to system tray"
       },
+      "github_mirror": {
+        "description": "Prefix used to accelerate GitHub downloads. Leave empty to always connect directly.",
+        "help": "The prefix replaces https://github.com. Every download that would use the mirror asks for confirmation first and cannot be disabled.",
+        "label": "GitHub Mirror Prefix"
+      },
       "title": "General Options"
     },
     "linux": {
