@@ -18,6 +18,52 @@ use crate::utils::db_manager::{create_installed_runner, update_install_runner_lo
 
 fn manifest_branch() -> &'static str { if cfg!(debug_assertions) { "next" } else { "main" } }
 
+pub const CN_MANIFESTS_GITHUB_ID: &str = "local/game-manifests-cn";
+pub const CN_MANIFESTS_BRANCH: &str = "cn";
+
+/// 运行时解析：优先环境变量 TTL_CN_MANIFESTS_PATH，其次 $HOME/GitProjects/game-manifests-cn；含 repository.json 才可用。
+pub fn cn_manifests_path() -> Option<PathBuf> {
+    let raw = std::env::var("TTL_CN_MANIFESTS_PATH").ok()
+        .or_else(|| std::env::var("HOME").ok().map(|h| format!("{h}/GitProjects/game-manifests-cn")))?;
+    let pb = PathBuf::from(raw);
+    if pb.join("repository.json").exists() { Some(pb) } else { None }
+}
+
+pub fn update_repository_branch(path: &PathBuf, branch: &str) -> Result<bool, git2::Error> {
+    let repo = git2::Repository::open(path);
+    if repo.is_ok() && path.exists() {
+        let r = repo?;
+        let mut remote = r.find_remote("origin")?;
+        let fetch_commit = do_fetch(&r, &[branch], &mut remote)?;
+        do_merge(&r, branch, fetch_commit)?;
+        Ok(true)
+    } else { Ok(false) }
+}
+
+pub fn setup_cn_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf) {
+    let Some(src) = cn_manifests_path() else { log::warn!("CN manifests repository not found; skipping China manifests"); return; };
+    let (user, repo_name) = CN_MANIFESTS_GITHUB_ID.split_once('/').unwrap_or(("local", "game-manifests-cn"));
+    let repo_path = path.join(format!("{user}/{repo_name}"));
+    let repo_manifest = repo_path.join("repository.json");
+    if !path.exists() { return; }
+    if !repo_path.exists() {
+        let r = git2::build::RepoBuilder::new().branch(CN_MANIFESTS_BRANCH).clone(src.to_string_lossy().as_ref(), &repo_path);
+        if repo_manifest.exists() && r.is_ok() {
+            // The source is a local repository without an origin remote; add one so later startups can fast-forward.
+            let _ = r.as_ref().unwrap().remote("origin", src.to_string_lossy().as_ref());
+            let rma: RepositoryManifest = serde_json::from_reader(BufReader::new(fs::File::open(&repo_manifest).unwrap())).unwrap();
+            let repo_id = uuid::Uuid::now_v7().to_string();
+            create_repository(app, repo_id.clone(), CN_MANIFESTS_GITHUB_ID).unwrap();
+            for m in rma.manifests {
+                let mi: GameManifest = serde_json::from_reader(BufReader::new(fs::File::open(repo_path.join(&m)).unwrap())).unwrap();
+                create_manifest(app, uuid::Uuid::now_v7().to_string(), repo_id.clone(), mi.display_name.as_str(), m.as_str(), true).unwrap();
+            }
+        } else { log::error!("CN manifests clone failed or repository.json missing"); }
+    } else if let Err(e) = update_repository_branch(&repo_path, CN_MANIFESTS_BRANCH) {
+        log::error!("Failed to update CN manifests repository: {}", e);
+    }
+}
+
 fn clone_repo(url: &str, path: &PathBuf) -> Result<git2::Repository, git2::Error> {
     if cfg!(debug_assertions) { git2::build::RepoBuilder::new().branch("next").clone(url, path) } else { git2::Repository::clone(url, path) }
 }
