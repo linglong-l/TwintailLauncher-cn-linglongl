@@ -114,11 +114,16 @@ pub fn setup_official_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf)
     }
 }
 
-pub fn clone_new_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf, url: String) -> Result<bool, git2::Error> {
-    let tmp = url.split("/").collect::<Vec<&str>>()[4];
-    let user = url.split("/").collect::<Vec<&str>>()[3];
-    let repo_name = tmp.split(".").collect::<Vec<&str>>()[0];
+pub fn repository_id_from_url(url: &str) -> String {
+    let parts = url.split("/").collect::<Vec<&str>>();
+    let user = parts.get(3).copied().unwrap_or("");
+    let repo_name = parts.get(4).copied().unwrap_or("").split(".").next().unwrap_or("");
+    format!("{user}/{repo_name}")
+}
 
+/// Clone using an explicit `user/repo` id so mirror URLs cannot break directory naming.
+pub fn clone_repository_with_id<R: Runtime>(app: &AppHandle<R>, path: &PathBuf, url: String, github_id: String) -> Result<bool, git2::Error> {
+    let (user, repo_name) = github_id.split_once('/').unwrap_or(("", ""));
     let repo_path = path.join(format!("{}/{}", user, repo_name).as_str());
     let repo_manifest = repo_path.join("repository.json");
 
@@ -133,7 +138,7 @@ pub fn clone_new_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf, url:
             let rma: RepositoryManifest = serde_json::from_reader(reader).unwrap();
 
             let repo_id = uuid::Uuid::now_v7().to_string();
-            create_repository(app, repo_id.clone(), format!("{user}/{repo_name}").as_str()).unwrap();
+            create_repository(app, repo_id.clone(), github_id.as_str()).unwrap();
 
             for m in rma.manifests {
                 let mf = fs::File::open(&repo_path.join(&m.as_str())).unwrap();
@@ -159,6 +164,12 @@ pub fn clone_new_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf, url:
         }
         Ok(false)
     }
+}
+
+#[allow(dead_code)]
+pub fn clone_new_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf, url: String) -> Result<bool, git2::Error> {
+    let github_id = repository_id_from_url(&url);
+    clone_repository_with_id(app, path, url, github_id)
 }
 
 pub fn update_repositories(path: &PathBuf) -> Result<bool, git2::Error> {
