@@ -39,6 +39,7 @@ pub fn install_manifest_source_ok<R: Runtime>(app: &AppHandle<R>, install: &crat
 
 pub mod args;
 pub mod db_manager;
+pub mod github;
 pub mod game_launch_manager;
 mod git_helpers;
 #[cfg(target_os = "linux")]
