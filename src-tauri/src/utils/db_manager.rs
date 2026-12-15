@@ -215,6 +215,12 @@ pub async fn init_db<R: Runtime>(app: &AppHandle<R>, data_path: std::path::PathB
             sql: r#"ALTER TABLE install ADD COLUMN gamescope_args TEXT DEFAULT '' NOT NULL;"#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 35,
+            description: "alter_settings_table_github_mirror_prefix",
+            sql: r#"ALTER TABLE settings ADD COLUMN github_mirror_prefix TEXT DEFAULT '' NOT NULL;"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     let mut migrations = add_migrations("db", migrationsl);
@@ -276,6 +282,7 @@ pub fn get_settings<R: Runtime>(app: &AppHandle<R>) -> Option<GlobalSettings> {
             default_mangohud_config_path: rslt.get(0).unwrap().get("default_mangohud_config_path"),
             hide_app_to_tray: rslt.get(0).unwrap().get("hide_app_to_tray"),
             app_lang: rslt.get(0).unwrap().get("app_lang"),
+            github_mirror_prefix: rslt.get(0).unwrap().get("github_mirror_prefix"),
         };
         Some(rsltt)
     } else { None }
@@ -285,6 +292,14 @@ pub fn update_settings_third_party_repo_update<R: Runtime>(app: &AppHandle<R>, e
     run_async_command(async {
         let db = app.state::<DbInstances>().0.lock().await.get("db").unwrap().clone();
         let query = query("UPDATE settings SET 'third_party_repo_updates' = $1 WHERE id = 1").bind(enabled);
+        query.execute(&db).await.unwrap();
+    });
+}
+
+pub fn update_settings_github_mirror_prefix<R: Runtime>(app: &AppHandle<R>, prefix: String) {
+    run_async_command(async {
+        let db = app.state::<DbInstances>().0.lock().await.get("db").unwrap().clone();
+        let query = query("UPDATE settings SET 'github_mirror_prefix' = $1 WHERE id = 1").bind(prefix);
         query.execute(&db).await.unwrap();
     });
 }

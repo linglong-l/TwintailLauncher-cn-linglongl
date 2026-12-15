@@ -37,6 +37,7 @@ pub struct GlobalSettings {
     pub default_mangohud_config_path: String,
     pub hide_app_to_tray: bool,
     pub app_lang: String,
+    pub github_mirror_prefix: String,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
