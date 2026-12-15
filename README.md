@@ -11,6 +11,9 @@
   * [Sponsors](#sponsors)
   * [Thanks to our contributors](#thanks-to-our-contributors)
   * [Issues and contributions](#issues-and-contributions)
+  * [Fork 与参考来源](#fork-与参考来源)
+  * [开源协议](#开源协议)
+  * [免责声明](#免责声明)
 <!-- TOC -->
 
 ## About
@@ -126,3 +129,29 @@ Feel free to open issues and PRs usually we try to get to everyone as fast as po
 Avoid opening multiple issues and please respect everyone's time we are all doing the work for free after all we are not required to answer and fix issues at all.
 
 Please open pull requests against `master` branch!
+
+## Fork 与参考来源
+
+本仓库为 fork。来源与参考项目均以「用户/仓库」形式列出（不含任何域名前缀）：
+
+| 角色 | 用户/仓库 |
+| --- | --- |
+| 上游（fork 来源） | `TwintailTeam/TwintailLauncher` |
+| 游戏清单 | `TwintailTeam/game-manifests` |
+| 运行器清单 | `TwintailTeam/runner-manifests` |
+| 下载库 | `TwintailTeam/fischl-rs` |
+| 参考实现（启动器） | `an-anime-team/anime-games-launcher` |
+| 参考实现（游戏集成） | `an-anime-team/game-integrations` |
+
+## 开源协议
+
+- 本 fork 遵循上游仓库的原始开源协议：GNU General Public License v3.0（GPL-3.0）。
+- 仓库根目录的 `LICENSE` 为原始协议全文，未做任何修改，并随分发一并携带。
+- 本 fork 的全部修改同样以 GPL-3.0 协议分发；参考项目 `an-anime-team/anime-games-launcher`、`an-anime-team/game-integrations` 同为 GPL-3.0。
+
+## 免责声明
+
+- 本项目仅仅是为中国大陆 HoYo 启动。
+- 本项目仅为学习项目。
+- 本项目不接受任何费用。
+- 如若侵权，联系删除。

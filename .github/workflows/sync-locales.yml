@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   sync:
+    if: ${{ github.repository == 'TwintailTeam/TwintailLauncher' }}
     permissions:
       contents: write
       pull-requests: write

@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   create-release:
+    if: ${{ github.repository == 'TwintailTeam/TwintailLauncher' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -51,6 +52,7 @@ jobs:
               tag_name: data.tag_name
             }
   build-tauri:
+    if: ${{ github.repository == 'TwintailTeam/TwintailLauncher' }}
     needs: create-release
     permissions:
       contents: write
