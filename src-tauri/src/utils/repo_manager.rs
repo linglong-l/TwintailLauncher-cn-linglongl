@@ -30,6 +30,7 @@ pub fn cn_manifests_path() -> Option<PathBuf> {
 }
 
 pub fn update_repository_branch(path: &PathBuf, branch: &str) -> Result<bool, git2::Error> {
+    log::debug!("Startup manifest sync uses a direct connection");
     let repo = git2::Repository::open(path);
     if repo.is_ok() && path.exists() {
         let r = repo?;
@@ -41,6 +42,8 @@ pub fn update_repository_branch(path: &PathBuf, branch: &str) -> Result<bool, gi
 }
 
 pub fn setup_cn_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf) {
+    // Startup runs before the frontend is ready; a mirror prompt here could be lost and block startup.
+    log::debug!("Startup manifest sync uses a direct connection");
     let Some(src) = cn_manifests_path() else { log::warn!("CN manifests repository not found; skipping China manifests"); return; };
     let (user, repo_name) = CN_MANIFESTS_GITHUB_ID.split_once('/').unwrap_or(("local", "game-manifests-cn"));
     let repo_path = path.join(format!("{user}/{repo_name}"));
@@ -65,10 +68,13 @@ pub fn setup_cn_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf) {
 }
 
 fn clone_repo(url: &str, path: &PathBuf) -> Result<git2::Repository, git2::Error> {
+    // The caller decides whether to use a mirror; startup manifest sync always passes a direct URL.
     if cfg!(debug_assertions) { git2::build::RepoBuilder::new().branch("next").clone(url, path) } else { git2::Repository::clone(url, path) }
 }
 
 pub fn setup_official_repository<R: Runtime>(app: &AppHandle<R>, path: &PathBuf) {
+    // Startup runs before the frontend is ready; a mirror prompt here could be lost and block startup.
+    log::debug!("Startup manifest sync uses a direct connection");
     let url = "https://github.com/TwintailTeam/game-manifests.git";
 
     let tmp = url.split("/").collect::<Vec<&str>>()[4];
