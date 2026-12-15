@@ -1,6 +1,11 @@
 import { CachedImage } from "../common/CachedImage";
 import { translate } from "../../utils/i18n";
 
+export interface RegionOption {
+    biz: string;
+    label: string;
+}
+
 interface GameInfoOverlayProps {
     displayName: string;
     gameIcon: string;
@@ -8,6 +13,9 @@ interface GameInfoOverlayProps {
     hasUpdate?: boolean;
     isVisible: boolean;
     imageVersion?: number; // Used to force image re-load after network recovery
+    regionOptions?: RegionOption[];
+    currentBiz?: string;
+    onSelectRegion?: (biz: string) => void;
 }
 
 export default function GameInfoOverlay({
@@ -16,7 +24,10 @@ export default function GameInfoOverlay({
     version,
     hasUpdate,
     isVisible,
-    imageVersion = 0
+    imageVersion = 0,
+    regionOptions = [],
+    currentBiz,
+    onSelectRegion
 }: GameInfoOverlayProps) {
     if (!isVisible || !displayName) return null;
 
@@ -41,6 +52,22 @@ export default function GameInfoOverlay({
                                 </span>
                             )}
                         </div>
+                        {regionOptions.length > 1 && onSelectRegion && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                {regionOptions.map((opt) => (
+                                    <button
+                                        key={opt.biz}
+                                        type="button"
+                                        onClick={() => { if (opt.biz !== currentBiz) onSelectRegion(opt.biz); }}
+                                        className={`px-2 py-1 rounded-md text-xs font-medium border transition-colors ${opt.biz === currentBiz
+                                            ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                                            : "bg-white/5 text-white/60 border-white/10 hover:bg-white/10 hover:text-white"}`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

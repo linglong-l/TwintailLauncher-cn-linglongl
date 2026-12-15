@@ -202,7 +202,11 @@
     "use_existing_install": "使用现有安装"
   },
   "game_info": {
-    "update_available": "有可用更新"
+    "update_available": "有可用更新",
+    "region": {
+      "china": "国服",
+      "global": "国际服"
+    }
   },
   "game_settings": {
     "fps_unlocker": {

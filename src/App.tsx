@@ -530,6 +530,24 @@ export default class App extends React.Component<any, any> {
                         })()}
                         isVisible={(this.state.currentInstall !== "" || this.state.currentGame !== "") && this.state.openPopup === POPUPS.NONE && this.state.currentPage === PAGES.NONE}
                         imageVersion={this.state.imageVersion}
+                        currentBiz={(() => {
+                            if (this.state.currentInstall) {
+                                const install = this.state.installs.find((i: any) => i.id === this.state.currentInstall);
+                                return this.state.gamesinfo.find((g: any) => g.manifest_id === install?.manifest_id)?.biz;
+                            }
+                            return this.state.currentGame;
+                        })()}
+                        regionOptions={(() => {
+                            const biz = this.state.currentInstall
+                                ? this.state.gamesinfo.find((g: any) => g.manifest_id === this.state.installs.find((i: any) => i.id === this.state.currentInstall)?.manifest_id)?.biz
+                                : this.state.currentGame;
+                            if (!biz) return [];
+                            const family = this.regionFamily(biz);
+                            return this.state.gamesinfo
+                                .filter((g: any) => g.manifest_enabled !== false && /_(global|cn)$/.test(g.biz) && this.regionFamily(g.biz) === family)
+                                .map((g: any) => ({ biz: g.biz, label: this.regionLabel(g) }));
+                        })()}
+                        onSelectRegion={(biz) => this.handleSelectRegion(biz)}
                     />
                     <PlayStatsOverlay
                         lastPlayedTime={this.state.installSettings?.last_played_time}
@@ -1090,6 +1108,36 @@ export default class App extends React.Component<any, any> {
                 this.setState({ openPopup: POPUPS.DOWNLOADGAME, openDownloadAsExisting: existingInstall });
             }
         );
+    }
+
+    regionFamily(biz: string) {
+        return biz.replace(/_(global|cn)$/, "");
+    }
+
+    regionLabel(game: any) {
+        const region = game.biz.endsWith("_cn") ? translate("game_info.region.china") : translate("game_info.region.global");
+        const name = (game.display_name || "").replace(/\s*\((Global|China)\)\s*$/i, "").trim();
+        return `${name} ${game.latest_version ?? ""} (${region})`.replace(/\s+/g, " ").trim();
+    }
+
+    handleSelectRegion(biz: string) {
+        const game = this.state.gamesinfo.find((g: any) => g.biz === biz);
+        if (!game) return;
+        const install = this.state.installs.find((i: any) => i.manifest_id === game.manifest_id);
+        this.setOpenPopup(POPUPS.NONE);
+        if (install) {
+            this.setCurrentPage(PAGES.NONE);
+            this.setCurrentGame(biz);
+            this.setCurrentInstall(install.id);
+            this.setDisplayName(install.name);
+            this.setGameIcon(install.game_icon);
+            this.setBackground(install.game_background);
+        } else {
+            this.setCurrentInstall("");
+            this.setCurrentGame(biz);
+            this.setDisplayName(game.display_name);
+            this.setGameIcon(game.assets?.game_icon ?? "");
+        }
     }
 
     setOpenPopup(state: POPUPS) { this.setState({ openPopup: state }); }
