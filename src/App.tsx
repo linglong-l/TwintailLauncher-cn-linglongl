@@ -824,21 +824,30 @@ export default class App extends React.Component<any, any> {
     }
 
     pushGames(repos: { id: string; github_id: any; }[]) {
-        repos.forEach((r: { id: string; github_id: any; }) => {
-            invoke<any[] | null>("list_manifests_by_repository_id", { repositoryId: r.id }).then(g => {
+        const allManifests: any[] = [];
+        return Promise.all(repos.map((r: { id: string; github_id: any; }) => {
+            return invoke<any[] | null>("list_manifests_by_repository_id", { repositoryId: r.id }).then(g => {
                 if (g === null) {
                     console.error("Manifest database table contains nothing, some serious fuck up happened!")
+                    // @ts-ignore
+                    r["manifests"] = [];
                 } else {
-                    this.pushGamesInfo(g);
                     let entries: any[] = [];
                     g.forEach((e: any) => entries.push(e));
                     // @ts-ignore
                     r["manifests"] = entries;
-                    this.setReposList(repos);
+                    allManifests.push(...entries);
                 }
             }).catch(e => {
                 console.error("Error while listing database manifest information: " + e)
+                // @ts-ignore
+                r["manifests"] = [];
             })
+        })).then(() => {
+            this.setReposList(repos);
+            // Map all manifests in one pass. A per-repository pass breaks as soon as
+            // more than one game repository is enabled (Global + China).
+            this.pushGamesInfo(allManifests);
         });
     }
 
@@ -850,6 +859,7 @@ export default class App extends React.Component<any, any> {
                 // Hacky way to pass some values from DB manifest data onto the list of games we use to render SideBarIcon components
                 gi.forEach((e: any) => {
                     let g = games.find(g => g.filename.toLowerCase().replace(".json", "") === e.biz.toLowerCase());
+                    if (!g) return;
                     // @ts-ignore
                     e["manifest_id"] = g.id;
                     // @ts-ignore
@@ -867,11 +877,11 @@ export default class App extends React.Component<any, any> {
                     }
 
                     if (this.state.installs.length === 0) {
-                        if (games.length > 0 && this.state.currentGame == "") {
+                        if (gi.length > 0 && this.state.currentGame == "") {
                             // Use dynamic background if available (unless on Linux), otherwise fall back to static
                             let bg = (!isLinux && gi[0].assets.game_live_background) || gi[0].assets.game_background;
-                            this.setCurrentGame(games[0].filename.replace(".json", ""));
-                            this.setDisplayName(games[0].display_name);
+                            this.setCurrentGame(gi[0].biz);
+                            this.setDisplayName(gi[0].display_name);
                             this.setBackground(bg);
                             this.setGameIcon(gi[0].assets.game_icon);
                             setTimeout(() => {
@@ -880,7 +890,8 @@ export default class App extends React.Component<any, any> {
                             }, 20);
                         }
                     } else {
-                        this.setCurrentGame(games[0].filename.replace(".json", ""));
+                        const firstGame = gi.find((e: any) => e.manifest_id === this.state.installs[0].manifest_id) || gi[0];
+                        if (firstGame) this.setCurrentGame(firstGame.biz);
                         this.setDisplayName(this.state.installs[0].name);
                         this.setBackground(this.state.installs[0].game_background);
                         this.setGameIcon(this.state.installs[0].game_icon);

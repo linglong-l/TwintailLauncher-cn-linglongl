@@ -3,7 +3,7 @@ use crate::utils::models::GlobalSettings;
 use crate::utils::repo_manager::get_manifest;
 use crate::utils::{compare_version, get_mi_path_from_game, show_dialog_with_callback};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Runtime,Manager};
 use tauri_plugin_opener::OpenerExt;
 
@@ -693,16 +693,32 @@ pub fn update_settings_app_lang_cmd<R: Runtime>(app: AppHandle<R>, lang: String)
     Some(true)
 }
 
+fn locales_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let base = app.path().resource_dir().ok()?;
+    // Cargo runs copy bundled resources to `<target>/<profile>/build/resources`
+    // while Tauri's resource_dir points at `<target>/<profile>` for local binaries.
+    [base.join("resources/locales"), base.join("build/resources/locales")]
+        .into_iter()
+        .find(|p| p.is_dir())
+}
+
 #[tauri::command]
 pub fn get_locale<R: Runtime>(app: AppHandle<R>, code: String) -> Result<serde_json::Value, String> {
-    let path = app.path().resource_dir().unwrap().join("resources/locales").join(format!("{}.json", code));
+    let dir = locales_dir(&app).ok_or_else(|| "Locale resource directory not found".to_string())?;
+    let path = dir.join(format!("{}.json", code));
     let raw = fs::read_to_string(&path).map_err(|e| format!("Failed to read locale {}: {}", code, e))?;
     serde_json::from_str(&raw).map_err(|e| format!("Failed to parse locale {}: {}", code, e))
 }
 
 #[tauri::command]
 pub fn list_locales<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
-    let dir = app.path().resource_dir().unwrap().join("resources/locales");
+    let dir = match locales_dir(&app) {
+        Some(dir) => dir,
+        None => {
+            log::warn!("Locale resource directory not found");
+            return vec![];
+        }
+    };
     let entries = match fs::read_dir(&dir) { Ok(e) => e, Err(_) => return vec![] };
     let mut codes = Vec::new();
     for entry in entries.flatten() {
