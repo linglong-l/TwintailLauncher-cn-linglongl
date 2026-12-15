@@ -37,6 +37,11 @@ pub fn run_game_update<R: Runtime>(h5: AppHandle<R>, payload: DownloadGamePayloa
         Some(v) => v,
         None => return QueueJobOutcome::Failed,
     };
+    if !crate::utils::install_manifest_source_ok(&h5, &install) {
+        log::error!("Refusing update for install {}: manifest source mismatch", install.id);
+        crate::utils::show_dialog_with_callback(&h5, "error", "TwintailLauncher", "dialogs.manifest_source_mismatch", Some(vec!["dialogs.buttons.ok"]), None, None);
+        return QueueJobOutcome::Failed;
+    }
     let gid = match get_manifest_info_by_id(&h5, install.manifest_id.clone()) {
         Some(v) => v,
         None => return QueueJobOutcome::Failed,

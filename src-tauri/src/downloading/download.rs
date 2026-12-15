@@ -36,6 +36,11 @@ pub fn run_game_download<R: Runtime>(h4: AppHandle<R>, payload: DownloadGamePayl
         Some(v) => v,
         None => { log::warn!("Cannot start download: install {} not found", payload.install); return QueueJobOutcome::Failed; }
     };
+    if !crate::utils::install_manifest_source_ok(&h4, &install) {
+        log::error!("Refusing download for install {}: manifest source mismatch", install.id);
+        crate::utils::show_dialog_with_callback(&h4, "error", "TwintailLauncher", "dialogs.manifest_source_mismatch", Some(vec!["dialogs.buttons.ok"]), None, None);
+        return QueueJobOutcome::Failed;
+    }
     let gid = match get_manifest_info_by_id(&h4, install.manifest_id) {
         Some(v) => v,
         None => return QueueJobOutcome::Failed,

@@ -30,6 +30,13 @@ pub fn manifest_source_ok(biz: &str, filename: &str, repo_github_id: &str, cn_re
     if biz.ends_with("_cn") { !cn_repo.is_empty() && repo_github_id == cn_repo } else { repo_github_id == "TwintailTeam/game-manifests" }
 }
 
+pub fn install_manifest_source_ok<R: Runtime>(app: &AppHandle<R>, install: &crate::utils::models::LauncherInstall) -> bool {
+    let Some(mi) = get_manifest_info_by_id(app, install.manifest_id.clone()) else { return false; };
+    let Some(gm) = get_manifest(app, mi.filename.clone()) else { return false; };
+    let Some(repo) = crate::utils::db_manager::get_repository_info_by_id(app, mi.repository_id.clone()) else { return false; };
+    manifest_source_ok(&gm.biz, &mi.filename, &repo.github_id, crate::utils::repo_manager::CN_MANIFESTS_GITHUB_ID)
+}
+
 pub mod args;
 pub mod db_manager;
 pub mod game_launch_manager;

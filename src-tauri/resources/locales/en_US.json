@@ -22,6 +22,7 @@
       "ok": "OK",
       "restart_now": "Restart Now"
     },
+    "manifest_source_mismatch": "This installation's manifest does not come from its expected repository. Download, update, repair and preload were blocked to avoid mixing Global and China data.",
     "cmd_exec_critical": "Failed to execute cmd helper command! Something serious is wrong.",
     "cmd_exec_failed": "Failed to execute cmd helper command! Please try again.",
     "cmd_exec_incorrect": "Failed to execute cmd helper command! Please try again or check the command correctness.",

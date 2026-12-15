@@ -36,6 +36,11 @@ pub fn run_game_repair<R: Runtime>(h5: AppHandle<R>, payload: DownloadGamePayloa
     if install.is_none() { log::warn!("Cannot start repair: install {} not found", payload.install); return QueueJobOutcome::Failed; }
 
     let i = install.unwrap();
+    if !crate::utils::install_manifest_source_ok(&h5, &i) {
+        log::error!("Refusing repair for install {}: manifest source mismatch", i.id);
+        crate::utils::show_dialog_with_callback(&h5, "error", "TwintailLauncher", "dialogs.manifest_source_mismatch", Some(vec!["dialogs.buttons.ok"]), None, None);
+        return QueueJobOutcome::Failed;
+    }
     log::info!("Starting game repair for \"{}\" ({})", i.name, i.id);
     let lm = match get_manifest_info_by_id(&h5, i.manifest_id.clone()) {
         Some(v) => v,

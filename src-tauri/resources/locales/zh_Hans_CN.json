@@ -22,6 +22,7 @@
       "ok": "确定",
       "restart_now": "立即重启"
     },
+    "manifest_source_mismatch": "该安装的清单并非来自预期仓库。为避免国际服与国服数据混用，已阻止下载、更新、修复与预加载。",
     "cmd_exec_critical": "执行 cmd 辅助命令失败！出现了严重问题",
     "cmd_exec_failed": "执行 cmd 辅助命令失败！请重试",
     "cmd_exec_incorrect": "执行 cmd 辅助命令失败！请重试或检查命令是否正确",

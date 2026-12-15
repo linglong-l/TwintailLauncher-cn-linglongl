@@ -35,6 +35,11 @@ pub fn run_game_preload<R: Runtime>(h5: AppHandle<R>, payload: DownloadGamePaylo
         Some(v) => v,
         None => return QueueJobOutcome::Failed,
     };
+    if !crate::utils::install_manifest_source_ok(&h5, &install) {
+        log::error!("Refusing preload for install {}: manifest source mismatch", install.id);
+        crate::utils::show_dialog_with_callback(&h5, "error", "TwintailLauncher", "dialogs.manifest_source_mismatch", Some(vec!["dialogs.buttons.ok"]), None, None);
+        return QueueJobOutcome::Failed;
+    }
     let gid = match get_manifest_info_by_id(&h5, install.manifest_id) {
         Some(v) => v,
         None => return QueueJobOutcome::Failed,
