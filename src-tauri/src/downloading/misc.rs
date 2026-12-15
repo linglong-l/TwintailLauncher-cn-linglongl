@@ -245,8 +245,18 @@ pub fn run_runner_download<R: Runtime>(app: AppHandle<R>, payload: RunnerDownloa
     }
 
     log::debug!("Starting download process for runner {}", runner_name);
+    let choice = crate::utils::mirror_prompt::confirm_mirror(&app, payload.runner_url.as_str());
+    let runner_url = match choice {
+        crate::utils::mirror_prompt::MirrorChoice::Mirror => crate::utils::github::mirrored(&payload.runner_url),
+        crate::utils::mirror_prompt::MirrorChoice::Direct => payload.runner_url.clone(),
+        crate::utils::mirror_prompt::MirrorChoice::Cancel => {
+            log::info!("Runner download cancelled at mirror prompt");
+            app.emit("download_complete", payload.runner_version.clone()).unwrap();
+            return QueueJobOutcome::Failed;
+        }
+    };
     let success = run_async_command(async {
-        download_runner(payload.runner_url.clone(), payload.runner_path.clone(), payload.runner_hash.clone(), true, {
+        download_runner(runner_url, payload.runner_path.clone(), payload.runner_hash.clone(), true, {
             let app = app.clone();
             let dlpayload = dlpayload.clone();
             let job_id = job_id.clone();
