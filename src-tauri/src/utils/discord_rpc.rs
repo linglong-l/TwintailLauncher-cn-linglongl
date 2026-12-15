@@ -10,6 +10,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>, install: LauncherInstall, gm: GameMa
 
     let icon_key = match gm.biz.as_str() {
         "hk4e_global" => "hk4e_icon",
+        "hk4e_cn" => "hk4e_icon",
         "hkrpg_global" => "hkrpg_icon",
         "nap_global" => "nap_icon",
         "bh3_global" => "bh3_icon",

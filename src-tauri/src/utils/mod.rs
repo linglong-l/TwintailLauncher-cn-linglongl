@@ -202,7 +202,7 @@ pub fn get_mi_path_from_game(exe_name: String) -> Option<String> {
     } else {
         let exe = exe_name.split('/').last().unwrap().to_string();
         match exe.to_ascii_lowercase().as_str() {
-            "genshinimpact.exe" => Some("gimi".parse().unwrap()),
+            "genshinimpact.exe" | "yuanshen.exe" => Some("gimi".parse().unwrap()),
             "starrail.exe" => Some("srmi".parse().unwrap()),
             "zenlesszonezero.exe" => Some("zzmi".parse().unwrap()),
             "bh3.exe" => Some("himi".parse().unwrap()),
@@ -946,6 +946,7 @@ pub fn extract_pullurl_from_content(content: &str, biz: String) -> Option<String
 }
 
 pub fn get_engine_log_from_game(base: String, game_biz: String, region_code: String) -> String {
+    if game_biz.to_ascii_lowercase().contains("hk4e_cn") { return "miHoYo/YuanShen/output_log.txt".to_string() }
     if game_biz.to_ascii_lowercase().contains("hk4e_global") { return "miHoYo/Genshin Impact/output_log.txt".to_string() }
     if game_biz.to_ascii_lowercase().contains("hkrpg_global") { return "Cognosphere/Star Rail/Player.log".to_string() }
     if game_biz.to_ascii_lowercase().contains("nap_global") { return "miHoYo/ZenlessZoneZero/Player.log".to_string() }
