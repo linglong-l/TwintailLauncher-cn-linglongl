@@ -20,8 +20,12 @@
     "buttons": {
       "i_understand": "I Understand",
       "ok": "OK",
-      "restart_now": "Restart Now"
+      "restart_now": "Restart Now",
+      "mirror_download": "Use Mirror",
+      "direct_download": "Direct Download",
+      "cancel": "Cancel"
     },
+    "mirror_confirm": "Download {target} through the third-party mirror {mirror}? The mirror is not operated by this project; only continue if you trust it. Choose Cancel to use the direct connection instead.",
     "manifest_source_mismatch": "This installation's manifest does not come from its expected repository. Download, update, repair and preload were blocked to avoid mixing Global and China data.",
     "cmd_exec_critical": "Failed to execute cmd helper command! Something serious is wrong.",
     "cmd_exec_failed": "Failed to execute cmd helper command! Please try again.",

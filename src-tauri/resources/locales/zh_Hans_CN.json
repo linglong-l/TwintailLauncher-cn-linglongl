@@ -20,8 +20,12 @@
     "buttons": {
       "i_understand": "我了解了",
       "ok": "确定",
-      "restart_now": "立即重启"
+      "restart_now": "立即重启",
+      "mirror_download": "使用镜像",
+      "direct_download": "直连下载",
+      "cancel": "取消"
     },
+    "mirror_confirm": "将通过第三方镜像 {mirror} 下载 {target}。镜像并非本项目运营，请确认可信后继续；选择取消则改用直连下载。",
     "manifest_source_mismatch": "该安装的清单并非来自预期仓库。为避免国际服与国服数据混用，已阻止下载、更新、修复与预加载。",
     "cmd_exec_critical": "执行 cmd 辅助命令失败！出现了严重问题",
     "cmd_exec_failed": "执行 cmd 辅助命令失败！请重试",

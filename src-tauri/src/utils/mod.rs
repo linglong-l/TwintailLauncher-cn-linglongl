@@ -44,6 +44,7 @@ pub mod game_launch_manager;
 mod git_helpers;
 #[cfg(target_os = "linux")]
 pub mod gpu;
+pub mod mirror_prompt;
 pub mod models;
 pub mod repo_manager;
 pub mod shortcuts;
@@ -124,6 +125,10 @@ pub fn register_listeners<R: Runtime>(app: &AppHandle<R>) {
     let h3 = app.clone();
     app.listen_any("dialog_response", move |event| {
         if let Ok(response) = serde_json::from_str::<DialogResponse>(event.payload()) {
+            if response.callback_id.starts_with("mirror_prompt_") {
+                crate::utils::mirror_prompt::resolve_prompt(&response.callback_id, response.button_index);
+                return;
+            }
             match response.callback_id.as_str() {
                 "dialog_steamrt3_dl_fail" => {
                     let gs = get_settings(&h3).unwrap();
