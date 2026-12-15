@@ -23,6 +23,13 @@ use crate::DownloadState;
 #[cfg(target_os = "linux")]
 use crate::downloading::{QueueJobPayload, RunnerDownloadPayload, queue::QueueJobKind};
 
+/// Rejects cross-region manifests: the filename must match the biz, and the manifest
+/// repository must be the one expected for that biz.
+pub fn manifest_source_ok(biz: &str, filename: &str, repo_github_id: &str, cn_repo: &str) -> bool {
+    if filename != format!("{biz}.json") { return false; }
+    if biz.ends_with("_cn") { !cn_repo.is_empty() && repo_github_id == cn_repo } else { repo_github_id == "TwintailTeam/game-manifests" }
+}
+
 pub mod args;
 pub mod db_manager;
 pub mod game_launch_manager;
@@ -1015,4 +1022,28 @@ pub struct Iter<'a, K, V> { inner: std::vec::IntoIter<(&'a K, &'a V)>, }
 impl<'a, K, V> Iterator for Iter<'a, K, V> {
     type Item = (&'a K, &'a V);
     fn next(&mut self) -> Option<Self::Item> { self.inner.next() }
+}
+
+#[cfg(test)]
+mod manifest_source_tests {
+    use super::manifest_source_ok;
+    use crate::utils::repo_manager::CN_MANIFESTS_GITHUB_ID;
+
+    #[test]
+    fn global_manifest_requires_official_repo() {
+        assert!(manifest_source_ok("hk4e_global", "hk4e_global.json", "TwintailTeam/game-manifests", "me/game-manifests"));
+        assert!(!manifest_source_ok("hk4e_global", "hk4e_global.json", "someone/game-manifests", "me/game-manifests"));
+    }
+
+    #[test]
+    fn china_manifest_requires_configured_cn_repo() {
+        assert!(manifest_source_ok("hk4e_cn", "hk4e_cn.json", CN_MANIFESTS_GITHUB_ID, CN_MANIFESTS_GITHUB_ID));
+        assert!(!manifest_source_ok("hk4e_cn", "hk4e_cn.json", "TwintailTeam/game-manifests", CN_MANIFESTS_GITHUB_ID));
+        assert!(!manifest_source_ok("hk4e_cn", "hk4e_cn.json", CN_MANIFESTS_GITHUB_ID, ""));
+    }
+
+    #[test]
+    fn filename_must_match_biz() {
+        assert!(!manifest_source_ok("hk4e_cn", "hk4e_global.json", CN_MANIFESTS_GITHUB_ID, CN_MANIFESTS_GITHUB_ID));
+    }
 }
