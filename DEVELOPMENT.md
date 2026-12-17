@@ -1,0 +1,270 @@
+# 开发文档
+
+本文档面向在 `cn-linglongl` 分支上开发、构建和验证本 fork 的维护者，内容对应本分支当前实际实现，不代表上游 `TwintailTeam/TwintailLauncher` 的完整功能。
+
+## 目录
+
+- [环境准备](#环境准备)
+- [常用命令](#常用命令)
+- [构建注意事项](#构建注意事项)
+- [代码结构](#代码结构)
+- [启动流程与清单同步](#启动流程与清单同步)
+- [国服清单接入](#国服清单接入)
+- [镜像与下载策略](#镜像与下载策略)
+- [下载队列与失败原因](#下载队列与失败原因)
+- [数据目录与单实例](#数据目录与单实例)
+- [打包与分发](#打包与分发)
+- [分支与工作流](#分支与工作流)
+- [测试与验证现状](#测试与验证现状)
+- [排障笔记](#排障笔记)
+
+## 环境准备
+
+基础依赖：
+
+- Rust stable（`rustup`）
+- Node.js
+- pnpm
+- Protobuf
+- Tauri 2 的 Linux 系统依赖（Debian 系可参考 `.github/workflows/build.yml` 中的 `libwebkit2gtk-4.1-dev`、`libappindicator3-dev`、`librsvg2-dev`、`patchelf`、`libssl-dev`）
+- 可选：`flatpak` CLI 与 `org.gnome.Platform//50` 运行时（构建 Flatpak bundle 时需要）
+- 可选：`cargo-xwin`（Windows 交叉编译，本 fork 未验证该路径）
+
+## 常用命令
+
+```shell
+pnpm install                                      # 安装前端依赖
+pnpm dev:tauri                                    # 开发运行
+pnpm run build                                    # tsc + vite 构建
+
+cargo check --manifest-path src-tauri/Cargo.toml  # Rust 编译检查
+cargo test --manifest-path src-tauri/Cargo.toml   # Rust 单元测试
+
+pnpm run build:linux                              # 构建 Linux deb / rpm
+pnpm run build:native                             # 按当前系统构建
+pnpm run build:flatpak                            # 生成 Flatpak .flatpak bundle
+pnpm run generate:aur                             # 生成 AUR PKGBUILD 到本地目录
+```
+
+## 构建注意事项
+
+- **不要用 `cargo build --release` 直接覆盖 release 二进制**。Tauri 未启用 `custom-protocol` feature 时，窗口会按开发模式加载 `http://localhost:1420`，表现为空白页。需要使用 Tauri CLI，例如：
+
+  ```shell
+  pnpm tauri build --no-bundle --target x86_64-unknown-linux-gnu
+  ```
+
+  或直接运行 `pnpm run build:linux` 生成完整分发包。
+- 资源目录解析支持两种布局：`<resource_dir>/resources` 与 `<resource_dir>/build/resources`。本地直接运行 `pnpm tauri build` 产物时资源位于后者；安装包中位于前者。新增资源时请使用 `utils::resources_dir()`，不要硬编码路径。
+- build 产物目录通常为：
+
+  - 本地当前系统：`src-tauri/target/release/`
+  - Linux 交叉目标：`src-tauri/target/x86_64-unknown-linux-gnu/release/`
+  - deb/rpm 位于对应目标目录下的 `bundle/deb/`、`bundle/rpm/`
+  - Flatpak bundle 位于 `dist-packages/`
+- 当前 `Cargo.toml` 依赖 `sha2` 用于下载校验和，`reqwest` 由 `fischl` 间接提供；不要随意降级锁文件中的依赖版本。
+
+## 代码结构
+
+- `src/`：React + TypeScript + Vite 前端，使用 Tauri 2 API。
+- `src-tauri/src/lib.rs`：Tauri 启动流程、状态注册、命令注册和队列 worker。
+- `src-tauri/src/commands/`：Tauri 命令入口（安装、设置、清单、仓库、Runner 等）。
+- `src-tauri/src/downloading/`：游戏下载、更新、修复、预下载、Runner/Extras 下载以及下载队列。
+- `src-tauri/src/utils/`：
+  - `github.rs`：GitHub URL 判断、镜像前缀读写与 URL 改写。
+  - `mirror_prompt.rs`：镜像确认对话框、前端就绪门闩、提示串行化、下载尝试计划。
+  - `download_policy.rs`：镜像/直连尝试序列、超时控制、取消 token、SHA-256 校验与错误组合。
+  - `repo_manager.rs`：官方/国服/兼容性仓库同步与清单加载。
+  - `db_manager.rs`：SQLite 迁移与数据访问。
+  - `game_launch_manager.rs`：Proton/启动命令生成、XXMI/FPS 解锁、日志路径与国服进程适配。
+  - `models.rs`：清单与配置数据结构。
+  - `mod.rs`：通用工具、数据目录覆盖、资源目录解析、清单来源校验等。
+- `scripts/`：
+  - `generate_linux_pkgs.sh`：生成 AUR 兼容 PKGBUILD。
+  - `build_flatpak_bundle.sh`：使用已构建 Tauri 产物生成单文件 Flatpak bundle。
+  - `templates/`：PKGBUILD 模板。
+- `flatpak/`：Flatpak manifest、desktop 与 metainfo 文件。
+- `.github/workflows/`：
+  - `sync-upstream.yml`：本 fork 的上游镜像分支自动同步工作流（活跃）。
+  - 其余五个上游工作流保留仓库守卫，且在 fork 中处于手动禁用状态。
+
+## 启动流程与清单同步
+
+1. Rust 侧初始化数据库、日志和数据目录。
+2. 前端加载完成后调用 `frontend_ready` 命令，标记对话框能力可用。
+3. 前端调用 `sync_startup_repositories` 命令；后端依次同步：
+   - 官方游戏清单仓库 `TwintailTeam/game-manifests`
+   - 国服清单仓库 `local/game-manifests-cn`（来源路径见下节）
+   - Linux 兼容性/运行器仓库 `TwintailTeam/runner-manifests`
+4. 每次克隆/拉取都通过 `mirror_prompt` 询问镜像选择，镜像失败自动回退直连；取消则跳过对应仓库更新。
+5. 同步完成后调用 `load_manifests` 从数据目录加载所有仓库的 `repository.json` 与清单文件。
+
+仓库同步使用 `DownloadError` 汇总失败阶段与原因，并以对话框展示具体错误。已有仓库的 `origin` 会保持规范 GitHub URL，避免把镜像地址持久化。
+
+## 国服清单接入
+
+国服清单仓库当前是独立仓库，不在本仓库内；本分支通过以下规则读取：
+
+- 来源解析优先级：
+  1. 环境变量 `TTL_CN_MANIFESTS_PATH`
+  2. 默认路径 `$HOME/GitProjects/game-manifests-cn`
+- 源目录必须包含 `repository.json`，否则视为不可用。
+- 同步使用的分支为 `cn`。
+- 运行时仓库 ID 固定为 `local/game-manifests-cn`，克隆到数据目录下的 `manifests/local/game-manifests-cn`。
+- 当前国服清单仓库包含：
+  - `hk4e_cn.json`：原神国服，`biz=hk4e_cn`，`exe_filename=YuanShen.exe`
+  - `hkrpg_cn.json`：星铁国服，`biz=hkrpg_cn`，`exe_filename=StarRail.exe`
+
+同源校验（`utils::install_manifest_source_ok`）：
+
+- 全球服（非 `*_cn`）安装只接受仓库 ID 为 `TwintailTeam/game-manifests` 的清单。
+- 国服（`*_cn`）安装只接受仓库 ID 为 `local/game-manifests-cn` 的清单，且清单文件名必须为 `<biz>.json`（例如 `hk4e_cn.json`）。
+- 下载、更新、修复、预下载等维护入口遇到不匹配时拒绝执行并弹窗。
+
+国服启动适配包括：`yuanshen.exe -> gimi`、`starrail.exe -> srmi`；国服引擎日志目录支持原神 `output_log.txt` 与星铁 `Player.log`；Discord RPC 图标按 `hk4e_icon` / `hkrpg_icon` 区分。
+
+## 镜像与下载策略
+
+### 镜像前缀
+
+- 存储键：`github_mirror_prefix`，默认空字符串（禁用镜像，始终直连）。
+- `utils::github::mirrored`：仅把 `https://github.com` 开头且后续以 `/` 开始的地址改写为 `<prefix>/...` 形式；其他地址原样返回。
+- `mirror_configured()` 为 false 或 URL 不会被改写时，不弹窗也不走镜像。
+
+### 询问行为
+
+- 按钮固定顺序：`取消 / 直连 / 镜像`。
+- 前端关闭对话框会回传索引 0，因此索引 0 映射为取消；不存在“不再询问”选项。
+- 对话框等待超时为 300 秒，超时默认走直连。
+- 提示串行化（`PROMPT_LOCK`），且通过 `mark_frontend_ready()` / `wait_frontend_ready()` 等待前端事件监听就绪，避免启动阶段弹窗丢失。
+- 同一批下载中只要存在会触发镜像的 GitHub URL，则整批只询问一次，生成对应 `DownloadUrlPlan`。
+
+### 下载执行与回退
+
+- `DownloadUrlPlan` 在用户选择镜像时按“镜像 → 直连”排列尝试；选择直连时仅直连。
+- `download_policy` 为异步下载提供保护：
+  - 连接超时 20 秒；
+  - 无进度超时 30 秒；
+  - 支持取消 token；
+  - 镜像失败、超时或 SHA-256 不匹配时清理半成品并回退直连；
+  - 所有尝试均失败时返回包含每个地址原因的 `DownloadError`。
+- 因为 `fischl` 客户端自带长时间重试，超时机制会中止当前 future 并切换到下一次尝试，避免镜像卡住时无进度也无错误。
+- 覆盖入口包括：启动清单仓库同步、手动添加仓库、Runner 下载、Extras（FPS / XXMI）下载、Endfield `hgshim` 下载，以及游戏下载/更新/修复/预下载清单中的 GitHub URL。
+
+## 下载队列与失败原因
+
+- 队列任务状态：`queued`、`running`、`paused`、`cancelled`、`completed`、`failed`。
+- 用户暂停与取消已区分；取消会清理临时产物且不弹错误框。
+- `QueueJobView` 带 `error` 字段；下载页失败项提供“查看原因”按钮，展示后端返回的具体失败阶段与原因。
+- Runner 与 Extras 下载注册取消 token；队列激活其他任务时可以中断当前任务。
+- 队列最大并发数为 1；操作队列时需注意取消/暂停状态与 token 配合。
+
+## 数据目录与单实例
+
+数据目录解析顺序：
+
+1. 命令行 `--data-dir <path>` 或 `--data-dir=<path>`
+2. 环境变量 `TWINTAIL_DATA_DIR`
+3. Tauri 默认 `app_data_dir`（Linux 默认 `~/.local/share/twintaillauncher`）
+
+- 支持 `~` 展开；目录不存在时自动创建。
+- 覆盖范围包括 `storage.db`、`manifests/`、extras 与日志（默认日志 `<data-dir>/logs/twintaillauncher.log`）。
+- Linux 单实例 D-Bus 名称会根据数据目录生成，不同数据目录可并存；Windows 仍按应用 identifier 单实例。
+- 不会自动迁移旧数据目录内容。
+- deb/rpm 的二进制名、desktop 与安装路径仍与上游相同，系统包与上游不能并存；Flatpak 使用独立应用 ID `io.github.linglong_l.TwintailLauncherCn`。
+
+## 打包与分发
+
+### deb / rpm
+
+- `pnpm run build:linux` 使用 Tauri 目标 `deb`、`rpm`（`src-tauri/tauri.conf.json` 中已移除 `appimage`）。
+- deb 将 `twintaillauncher.desktop` 安装到 `/usr/share/applications/`；rpm 通过 `desktopTemplate` 使用同一文件。
+- 资源通过 `tauri.conf.json` 的 `bundle.resources` 打包，运行时应通过 `utils::resources_dir()` 查找。
+
+### Flatpak bundle
+
+- 应用 ID：`io.github.linglong_l.TwintailLauncherCn`。
+- 推荐直接运行 `pnpm run build:flatpak`（即 `scripts/build_flatpak_bundle.sh`）：
+  - 需要本机安装 `flatpak` 与 `org.gnome.Platform//50`；
+  - 复用已构建的 release 二进制与资源，若缺失会尝试 `pnpm tauri build --no-bundle`；
+  - 生成 `dist-packages/twintaillauncher_<version>_x86_64.flatpak`；
+  - 临时 OSTree 仓库在结束后删除，**不创建或发布 Flatpak 仓库**。
+- `flatpak/io.github.linglong_l.TwintailLauncherCn.yml` 是供有 SDK 环境时从源码构建的 manifest；源码 URL 固定为 `https://github.com/linglong-l/TwintailLauncherCn.git` 的 `cn-linglongl` 分支。
+- 沙箱权限包含 `--device=all`、网络、音频、`/media`、`/mnt`、Steam 目录、MangoHud、Gamescope 与 `~/GitProjects/game-manifests-cn:ro` 等；不是面向 Flathub 的强沙箱配置，也不提交 Flathub。
+- 已验证 bundle 构建与导入；完整桌面环境安装后的 GUI 回归尚未验证。
+
+### AUR / PKGBUILD
+
+- `scripts/generate_linux_pkgs.sh [version] [aur]`：
+  - 默认版本从 `package.json` 读取，生成 `ttl-bin/`、`ttl-stable-src/`、`ttl-git/` 的 `PKGBUILD`；
+  - 默认仓库 `https://github.com/linglong-l/TwintailLauncherCn`，默认分支 `cn-linglongl`，可用 `REPO_URL` / `GIT_BRANCH` 覆盖；
+  - `ttl-bin` 默认需要下载 Release 中的 `.deb` 计算校验和；当前 fork 无 Releases，本地可用 `LOCAL_DEB_DIR=<deb目录>` 指向本地 deb，并可用 `SKIP_GIT_FETCH=1` 跳过网络 fetch；
+  - 生成目录已被 `.gitignore` 忽略；当前没有启用自动发布 AUR 的工作流。
+
+### 不提供
+
+- AppImage 打包目标与应用内自动更新。
+- Flatpak 仓库 / Flathub 发布。
+- GitHub 自动发布流程（`build.yml`、`update-aur.yml`、`update-copr.yml`、`update-winget.yml` 在 fork 中禁用）。
+
+## 分支与工作流
+
+- `cn-linglongl`：默认分支，人工维护本 fork 改动。
+- `stable`、`master`、`cef-experimental`：上游镜像分支，由 `.github/workflows/sync-upstream.yml` 自动快进同步；不要直接在上面提交 fork 改动，否则同步会因分叉而跳过。
+- `sync-upstream.yml`：
+  - 触发：每天 UTC `19:23`（北京时间 `03:23`）及 `workflow_dispatch`（带 `dry_run` 输入）；
+  - 仅允许在 `linglong-l/TwintailLauncherCn` 运行；
+  - 使用白名单 `stable master cef-experimental`，显式排除 `cn-linglongl`；
+  - 同步前校验 `git merge-base --is-ancestor`；分叉时写 step summary 并失败，不 force push；
+  - 使用 `GITHUB_TOKEN` + `contents: write` 推送。
+- 定时工作流只读取默认分支上的工作流文件，因此 `cn-linglongl` 已设为默认分支。
+- 上游原有五个工作流均保留仓库名守卫：
+  ```yaml
+  if: ${{ github.repository == 'TwintailTeam/TwintailLauncher' }}
+  ```
+  且在 fork 的 GitHub Actions 页面处于 `disabled_manually` 状态。不要删除这些守卫或重新启用它们，除非明确要维护对应上游流程。
+
+## 测试与验证现状
+
+### 自动门禁（最近一次）
+
+| 检查 | 结果 |
+| --- | --- |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | 19 passed / 0 failed |
+| `pnpm run build` | 通过（仍有既有 chunk 体积与动态导入提示） |
+| `pnpm run build:linux` | 已通过，产出 deb / rpm |
+| `pnpm run build:flatpak` | 已通过，产出 `dist-packages/twintaillauncher_2.5.5-cn.1_x86_64.flatpak` |
+| AUR PKGBUILD 本地生成 | 已通过（`LOCAL_DEB_DIR` + `SKIP_GIT_FETCH`） |
+| 工作流 YAML 语法 | 新增 `sync-upstream.yml` 已在 GitHub 实测同步成功 |
+
+### 已人工 / 真机验证
+
+- 国服原神 7.3.0：校验优先更新约 110 秒完成，DB 版本更新，随后启动成功；日志命中 `CNRELWin7.3.0` 与 Direct3D 11 初始化。
+- 国服星铁 4.7.0：以 Proton 启动成功，`Player.log` 记录 Unity 2019.4.34f1、Direct3D 11 与 `Set Game Version: 4.7.0`。
+- 镜像配置下的 Runner 下载成功；镜像 HEAD/Range 行为与完整文件下载已验证。
+- 左下角 Global/China 双向切换经用户实测正常。
+- 独立数据目录 `--data-dir` / `TWINTAIL_DATA_DIR` 可创建库、日志并可并行运行两个实例。
+- GitHub Actions `sync-upstream` 手动触发同步成功。
+
+### 尚未验证 / 需后续回归
+
+- 旧版本数据库迁移到最新 schema 后的设置读取与安装记录。
+- Runner 下载全部交互分支：关闭即取消、超时自动回退直连、直连按钮路径。
+- 手动添加仓库走镜像时的目录名（代码固定使用仓库 ID，仍需手工回归）。
+- 跨服清单替换后的运行时拒绝弹窗。
+- XXMI、FPS 解锁在国服安装上的运行时实测（当前测试环境缺少对应包/未启用）。
+- Flatpak 安装后的完整 GUI/启动回归。
+- deb / rpm 安装到系统后的完整回归。
+- Windows 构建与运行路径。
+- 遥测域名及部分引擎日志路径的完整核验。
+
+## 排障笔记
+
+- **界面空白 / 加载本地构建产物**：确认使用 `pnpm tauri build` 而不是裸 `cargo build --release`；前者会启用 `custom-protocol`。
+- **界面显示 i18n key 或语言列表为空**：检查 `resources/locales` / `build/resources/locales` 是否随二进制存在，`settings.rs` 会按两处回退查找。
+- **游戏列表为空或游戏信息加载失败**：确认官方仓库和国服仓库都已同步，且后者能从 `TTL_CN_MANIFESTS_PATH` 或 `~/GitProjects/game-manifests-cn` 找到 `repository.json`。
+- **国服条目缺失**：查看日志中 `CN manifests repository not found; skipping China manifests`；补齐国服清单目录后重启应用。
+- **镜像卡住无进度**：下载策略会日志记录镜像失败原因并回退直连；在设置中清空前缀可完全禁用镜像。
+- **启动失败退出码 127**：确认 release 产物旁存在 `resources/reaper` 或 `build/resources/reaper`；本 fork 已统一通过 `utils::resources_dir()` 查找并会在缺失时弹窗。
+- **日志位置**：默认 `~/.local/share/twintaillauncher/logs/twintaillauncher.log`；使用 `--data-dir` 时位于 `<data-dir>/logs/twintaillauncher.log`。
+- **队列任务失败**：在下载页失败项点击“查看原因”，可看到包含阶段、目标与每个镜像/直连尝试原因的错误详情。

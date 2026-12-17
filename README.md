@@ -1,157 +1,175 @@
-# TwintailLauncher
+# TwintailLauncher CN
 
-<!-- TOC -->
+基于上游 [`TwintailTeam/TwintailLauncher`](https://github.com/TwintailTeam/TwintailLauncher) 的个人 fork，当前聚焦 **Linux** 下的中国大陆国服游戏启动，并加入可选的 GitHub 镜像前缀确认与回退机制。
 
-- [TwintailLauncher](#twintaillauncher)
-  - [About](#about)
-    - [Supported games](#supported-games)
-    - [Screenshots](#screenshots)
-  - [Installation](#installation)
-  - [Developers & Compiling](#developers--compiling)
-    - [Prerequisites](#prerequisites)
-    - [Building](#building)
-  - [Sponsors](#sponsors)
-  - [Thanks to our contributors](#thanks-to-our-contributors)
-  - [Issues and contributions](#issues-and-contributions)
-  - [Fork 与参考来源](#fork-与参考来源)
-  - [开源协议](#开源协议)
-  - [免责声明](#免责声明)
+- 当前默认分支：`cn-linglongl`
+- 版本：`2.5.5-cn.1`
+- 当前已接入并实测的国服游戏：`原神（国服）`、`崩坏：星穹铁道（国服）`
+- 开源协议：GPL-3.0（与上游一致）
 
-<!-- TOC -->
+> 本分支是个人维护的实验性 fork，不是上游官方发行版。当前未启用应用内自动更新，也未启用 GitHub 自动发版工作流。
 
-## About
+## 目录
 
-Twintaillauncher is a multi-platform launcher that brings mod support, quality-of-life improvements, and advanced features to a variety of anime-styled games.<br>
-TTL is an all-in-one tool for downloading, managing, and launching your favorite anime games. It’s designed with flexibility, ease of use, and customization in mind.
+- [当前实际状态](#当前实际状态)
+- [功能说明](#功能说明)
+- [安装与使用](#安装与使用)
+- [从源码构建](#从源码构建)
+- [分支策略与上游同步](#分支策略与上游同步)
+- [数据目录覆盖](#数据目录覆盖)
+- [开发文档](#开发文档)
+- [来源与协议](#来源与协议)
+- [免责声明](#免责声明)
 
-### Supported games
+## 当前实际状态
 
-- Genshin Impact
-- Honkai: StarRail
-- HonkaiImpact 3rd
-- ZenlessZoneZero
-- Wuthering Waves
-- Punishing Gray Raven
-- Aether Gazer
-- Arknights Endfield
-- The Seven Deadly Sins: Grand Cross
+### 已验证项
 
-### Screenshots
+- Linux 下国服原神 7.3.0：启动、文件校验优先更新、Direct3D 11 初始化正常。
+- Linux 下星铁国服 4.7.0：以 Proton 启动正常，`Player.log` 记录 Unity/Direct3D 11 与国服版本号。
+- 自动门禁：`cargo test` 19 项通过；`pnpm run build` 通过。
+- Linux 构建：`deb`、`rpm` 可构建；Flatpak `.flatpak` 单文件 bundle 可构建；AUR PKGBUILD 可在本地生成（尚未提交到 AUR）。
+- 镜像流程：镜像前缀设置、下载前询问、镜像失败回退直连、取消下载、失败原因查看已实现；Runner 镜像下载与大文件下载已实测。
+- 国服/国际服双清单加载与左下角区域切换已实现。
 
-<details>
-<summary>Windows</summary>
+### 尚未充分验证 / 已知限制
 
-![Pic1](screenshots/windows/pic01.png)
-![Pic2](screenshots/windows/pic02.png)
-![Pic3](screenshots/windows/pic03.png)
-![Pic4](screenshots/windows/pic04.png)
-![Pic5](screenshots/windows/pic05.png)
-![Pic6](screenshots/windows/pic06.png)
-![Pic7](screenshots/windows/pic07.png)
-![Pic8](screenshots/windows/pic08.png)
-![Pic9](screenshots/windows/pic09.png)
+- 国服清单仓库 **不包含在本仓库中**。如果运行环境缺少本地 `game-manifests-cn` 仓库，应用会跳过加载国服清单，只显示上游全球清单，详见[国服清单要求](#国服清单要求)。
+- XXMI、FPS 解锁在国服环境下的运行时兼容性尚未实测（代码路径已保留）。
+- Windows 构建与运行未由本 fork 验证。
+- Flatpak bundle 已完成构建与导入校验，但未做系统安装后的完整 GUI 回归。
+- 旧版本数据库迁移到新表结构尚未在真实旧库上完整验证。
+- Runner 下载的“直连 / 关闭取消 / 超时回退直连”等分支仅做了部分人工验证。
+- `deb` / `rpm` 的包名与安装路径仍与上游相同，不能与上游系统包并存；需要并存时请使用 `--data-dir` 运行独立二进制，或确认卸载其一。
+- 当前 fork 没有 GitHub Releases，因此需要自行本地构建分发包。
 
-</details>
+## 功能说明
 
-<details>
-<summary>Linux</summary>
+### 国服与本 fork 改动
 
-![Pic1](screenshots/linux/pic01.png)
-![Pic2](screenshots/linux/pic02.png)
-![Pic3](screenshots/linux/pic03.png)
-![Pic4](screenshots/linux/pic04.png)
-![Pic5](screenshots/linux/pic05.png)
-![Pic6](screenshots/linux/pic06.png)
-![Pic7](screenshots/linux/pic07.png)
-![Pic8](screenshots/linux/pic08.png)
-![Pic9](screenshots/linux/pic09.png)
-![Pic10](screenshots/linux/pic010.png)
+- 支持从本地国服清单仓库加载 `hk4e_cn`（原神国服）与 `hkrpg_cn`（星铁国服）。
+- 国服启动适配：`YuanShen.exe -> gimi`、`StarRail.exe -> srmi`；国服引擎日志路径与 Discord RPC 图标适配。
+- 清单同源约束：全球服安装只接受 `TwintailTeam/game-manifests` 清单，国服安装只接受 `local/game-manifests-cn` 清单；更新/修复/预下载等维护入口遇到来源不匹配会拒绝操作。
+- 左下角可在 Global / China 之间按游戏家族切换，并显示对应区域与版本。
+- 应用内更新检查已禁用；应用身份版本为 `2.5.5-cn.1`。
 
-</details>
+### GitHub 镜像设置
 
-## Installation
+- 设置页可填写自己的 GitHub 镜像前缀；**本项目不提供、不运营任何镜像**。
+- 前缀留空即禁用镜像，始终直连；设置页提供“禁用镜像”按钮。
+- 仅会改写 `https://github.com/...` 形式的链接；非 GitHub 链接与带凭据/伪装的地址不会改写，也不会询问。
+- 只有在已配置镜像且本次下载确实会走镜像时才会弹窗询问，按钮为 **取消 / 直连 / 镜像**；关闭对话框视为取消，对话框等待超时（300 秒）时走直连。
+- 镜像下载失败、超时（连接 20 秒 / 下载无进度 30 秒）或校验和不匹配时自动回退直连。
+- 失败原因会显示在对话框与下载队列的“查看原因”中；取消任务会清理未完成临时文件。
+- 启动阶段的仓库同步同样遵循镜像询问流程；如果前端尚未就绪，会等待对话框能力就绪后再显示提示。
 
-本 fork 的 Linux 分发形式（**不提供 Flatpak 仓库**，Flatpak 仅提供可本地安装的单文件分发包）：
+## 安装与使用
 
-| Package        | Supported distributions              | How to install                                                                                                                  |
-| -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| DEB            | Debian / Ubuntu                      | `sudo apt install ./twintaillauncher_<version>_amd64.deb`                                                                       |
-| RPM            | Fedora / Red Hat / RHEL              | `sudo dnf install ./twintaillauncher-<version>-1.x86_64.rpm`                                                                    |
-| Flatpak bundle | All Linux distributions with Flatpak | `flatpak install --user ./twintaillauncher_<version>_x86_64.flatpak`（仅使用本地 bundle，不维护 Flatpak 仓库）                  |
-| AUR / PKGBUILD | Arch Linux                           | 运行 `bash scripts/generate_linux_pkgs.sh` 生成 `ttl-bin/`、`ttl-stable-src/`、`ttl-git/` 下的 `PKGBUILD`，再使用 `makepkg -si` |
+> 当前 fork 没有发布 GitHub Releases，且 `build.yml` 等上游自动发版工作流已在 fork 中禁用。下列安装包需要先在本地构建。
 
-> 本 fork 不提供 AppImage（跨发行版兼容性请使用 Flatpak bundle）；不发布 Flatpak 仓库（包括不提交 Flathub），也不使用应用内自动更新。
+本 fork 支持的 Linux 分发包：
 
-## Developers & Compiling
+| 分发包         | 适用发行版              | 说明                                                                                                            |
+| -------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| DEB            | Debian / Ubuntu 系      | `sudo apt install ./twintaillauncher_<version>_amd64.deb`                                                       |
+| RPM            | Fedora / Red Hat 系     | `sudo dnf install ./twintaillauncher-<version>-1.x86_64.rpm`                                                    |
+| Flatpak bundle | 已安装 Flatpak 的 Linux | `flatpak install --user ./twintaillauncher_<version>_x86_64.flatpak`；仅单文件 bundle，不提供 Flatpak 仓库      |
+| AUR / PKGBUILD | Arch Linux 系           | 使用 `scripts/generate_linux_pkgs.sh` 在本地生成 `ttl-bin/`、`ttl-stable-src/`、`ttl-git/` 后执行 `makepkg -si` |
 
-### Prerequisites
+明确不提供：
 
-- Rust (Install from [rustup](https://rustup.rs))
-- Node.js (Install from [official website](https://nodejs.org/en/download))
-- pnpm (Install from [official website](https://pnpm.io/installation))
-- Protobuf (Install from [official website](https://protobuf.dev/installation/))
-- Tauri (Follow [Tauri docs](https://tauri.app/start/prerequisites/))
-- Cargo-xwin (Follow [Tauri docs](https://tauri.app/distribute/windows-installer/#experimental-build-windows-apps-on-linux-and-macos))
+- **AppImage**
+- **Flatpak 仓库 / Flathub 提交**
+- **应用内自动更新**
+- **GitHub 自动发版**
 
-### Building
+### 国服清单要求
 
-Install Node.js dependencies
+本 fork 的国服清单来自独立仓库，不在本仓库内分发。应用按以下顺序查找国服清单源目录：
 
-```shell
-pnpm install
-```
+1. 环境变量 `TTL_CN_MANIFESTS_PATH`
+2. 默认路径 `$HOME/GitProjects/game-manifests-cn`
 
-Run for debugging
+目录中必须存在 `repository.json`，并包含 `hk4e_cn.json`、`hkrpg_cn.json` 等清单文件；应用同步时使用该仓库的 `cn` 分支。首次启动会将清单克隆到数据目录的 `manifests/local/game-manifests-cn`，之后每次启动按镜像策略快进更新。若源目录不存在，应用会跳过国服清单，仅保留全球清单。
 
-```shell
-pnpm dev:tauri
-```
+当前国服清单仓库实际包含：
 
-Build for production (Current OS)
+- `hk4e_cn`：原神国服（`YuanShen.exe`）
+- `hkrpg_cn`：崩坏：星穹铁道国服（`StarRail.exe`）
 
-```shell
-pnpm build:native
-```
+> Flatpak 沙箱当前只映射了 `~/GitProjects/game-manifests-cn:ro`。使用 Flatpak 版本时请把国服清单仓库放在该路径，或自行修改 `flatpak/io.github.linglong_l.TwintailLauncherCn.yml` 与 `scripts/build_flatpak_bundle.sh` 中的挂载路径后重新构建。
 
-Build for production (Cross compile for Linux)
+### 首次启动提示
+
+- 首次同步官方清单仓库时会按设置的镜像配置询问下载方式；若未配置镜像则直接直连。
+- 下载队列支持暂停/恢复、取消与失败原因查看；取消与暂停是不同状态。
+
+## 从源码构建
+
+环境要求与完整开发说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。常用命令：
 
 ```shell
-pnpm build:linux
+pnpm install                 # 安装前端依赖
+pnpm dev:tauri               # 开发运行
+pnpm run build               # 前端 TypeScript + Vite 构建
+pnpm run build:linux         # 构建 Linux deb / rpm
+pnpm run build:native        # 按当前系统构建
+pnpm run build:flatpak       # 生成 dist-packages/ 下的 .flatpak bundle
+pnpm run generate:aur        # 生成 ttl-bin / ttl-stable-src / ttl-git 的 PKGBUILD
 ```
 
-> Linux 打包目标为 `deb`、`rpm`（不再提供 AppImage；需要通用分发包时请使用 Flatpak bundle）。
->
-> Flatpak 单文件分发包：先运行 `pnpm build:flatpak`（需要本机已有 `flatpak` 与 `org.gnome.Platform//50` 运行时），产物位于 `dist-packages/twintaillauncher_<version>_x86_64.flatpak`；不会创建或发布 Flatpak 仓库。Arch 系 PKGBUILD 可通过 `pnpm generate:aur`（或 `bash scripts/generate_linux_pkgs.sh [版本] [aur]`）生成。
-> Build for production (Cross compile for Windows)
+注意事项：
+
+- 构建 Linux 分发包可使用 `pnpm run build:linux`。**不要直接用 `cargo build --release` 覆盖 release 二进制**：Tauri 未启用 `custom-protocol` feature 时窗口会加载开发地址并出现空白页。
+- Flatpak bundle 构建需要本机已有 `flatpak` 与 `org.gnome.Platform//50` 运行时；脚本直接复用已构建的 Tauri 二进制与资源，不创建或发布 Flatpak 仓库。
+- 当前 fork 没有 GitHub Releases，`generate:aur` 的 `ttl-bin` 校验和默认会尝试下载 Release 中的 `.deb`。本地生成时可使用：
 
 ```shell
-pnpm build:windows
+LOCAL_DEB_DIR=src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb \
+SKIP_GIT_FETCH=1 \
+bash scripts/generate_linux_pkgs.sh
 ```
 
-You can find built binaries in `target/release` for current os, `target/x86_64-unknown-linux-gnu` for linux cross compile and `target/x86_64-pc-windows-msvc` for windows cross compile.
+- 生成的 `ttl-bin/`、`ttl-stable-src/`、`ttl-git/` 与 `dist-packages/` 已被 `.gitignore` 忽略。
 
-## Sponsors
+## 分支策略与上游同步
 
-| Link                                              | Description          |
-| ------------------------------------------------- | -------------------- |
-| [SignPath Foundation](https://signpath.org/about) | Windows code signing |
+| 分支                       | 作用                                                  | 维护方式               |
+| -------------------------- | ----------------------------------------------------- | ---------------------- |
+| `cn-linglongl`（默认分支） | 本 fork 的开发分支，包含国服支持、镜像流程与打包改动  | 人工维护               |
+| `stable`                   | 上游 `TwintailTeam/TwintailLauncher` 的 `stable` 镜像 | 自动 fast-forward 同步 |
+| `master`                   | 上游 `master` 镜像                                    | 自动 fast-forward 同步 |
+| `cef-experimental`         | 上游 `cef-experimental` 镜像                          | 自动 fast-forward 同步 |
 
-## Thanks to our contributors
+`.github/workflows/sync-upstream.yml` 每天北京时间约 `03:23`（UTC `19:23`）以及手动触发时同步上述上游镜像分支：
 
-<a href="https://github.com/twintailteam/twintaillauncher/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=twintailteam/twintaillauncher"  alt="contributors image"/>
-</a>
+- 只允许 fast-forward，绝不 force push；上游与 fork 分支分叉时跳过并报告。
+- 明确排除 `cn-linglongl`。
+- 使用 `GITHUB_TOKEN` 推送，不依赖第三方 action。
 
-## Issues and contributions
+fork 中保留的五个上游工作流（`build.yml`、`sync-locales.yml`、`update-aur.yml`、`update-copr.yml`、`update-winget.yml`）已额外加仓库守卫，且当前在 GitHub 仓库中处于手动禁用状态；不要重新启用它们来向 fork 发版或同步上游翻译。
 
-Feel free to open issues and PRs usually we try to get to everyone as fast as possible.<br>
-Avoid opening multiple issues and please respect everyone's time we are all doing the work for free after all we are not required to answer and fix issues at all.
+## 数据目录覆盖
 
-Please open pull requests against `master` branch!
+默认数据目录与上游相同（Linux：`~/.local/share/twintaillauncher`）。如需与上游版本或其他副本隔离，可通过命令行参数或环境变量指定独立目录（命令行优先于环境变量，支持 `~`）：
 
-## Fork 与参考来源
+```shell
+twintaillauncher --data-dir ~/.local/share/twintaillauncher-cn
+# 或
+TWINTAIL_DATA_DIR=~/.local/share/twintaillauncher-cn twintaillauncher
+```
 
-本仓库为 fork。来源与参考项目均以「用户/仓库」形式列出（不含任何域名前缀）：
+指定后 `storage.db`、`manifests/`、extras 与日志都会写入该目录。Linux 下单实例 D-Bus 名称会按数据目录生成，因此不同数据目录的实例可以并存；Windows 单实例仍按应用 identifier 判断。Flatpak 分发包使用应用 ID `io.github.linglong_l.TwintailLauncherCn`，与上游 `app.twintaillauncher.ttl` 相互隔离。
+
+> 已有数据不会自动迁移；需要时请手动复制旧目录内容。
+
+## 开发文档
+
+- 环境准备、常用命令、模块结构、下载队列与镜像策略、国服清单接入、打包流程、测试现状与排障说明：见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+## 来源与协议
+
+本仓库为 fork，来源与参考项目：
 
 | 角色                 | 用户/仓库                            |
 | -------------------- | ------------------------------------ |
@@ -162,31 +180,13 @@ Please open pull requests against `master` branch!
 | 参考实现（启动器）   | `an-anime-team/anime-games-launcher` |
 | 参考实现（游戏集成） | `an-anime-team/game-integrations`    |
 
-> 分支说明：`stable` 跟随上游发布，供普通用户使用；`cn-linglongl` 为实验分支，当前稳定性不足，暂不推荐普通用户使用。
-
-### 数据目录覆盖
-
-默认数据目录与上游相同（Linux：`~/.local/share/twintaillauncher`）。如需与上游版本或其他副本隔离，可通过以下任一方式指定独立目录（命令行优先于环境变量，支持 `~`）：
-
-```shell
-twintaillauncher --data-dir ~/.local/share/twintaillauncher-cn
-# 或
-TWINTAIL_DATA_DIR=~/.local/share/twintaillauncher-cn twintaillauncher
-```
-
-指定后数据库、清单、extras 与日志都会写入该目录。Linux 下单实例 D-Bus 名称会按数据目录生成，因此不同数据目录的实例可以并存；Windows 单实例仍按应用 identifier 判断。Flatpak 分发包使用 `io.github.linglong_l.TwintailLauncherCn`，与上游 `app.twintaillauncher.ttl` 相互隔离。
-
-> 已有数据不会自动迁移；需要时请手动复制旧目录内容。
-
-## 开源协议
-
-- 本 fork 遵循上游仓库的原始开源协议：GNU General Public License v3.0（GPL-3.0）。
-- 仓库根目录的 `LICENSE` 为原始协议全文，未做任何修改，并随分发一并携带。
-- 本 fork 的全部修改同样以 GPL-3.0 协议分发；参考项目 `an-anime-team/anime-games-launcher`、`an-anime-team/game-integrations` 同为 GPL-3.0。
+- 本 fork 遵循上游原始开源协议：GNU General Public License v3.0（GPL-3.0）。
+- 仓库根目录的 `LICENSE` 为原始协议全文，未做修改，并随分发一并携带。
+- 本 fork 的全部修改同样以 GPL-3.0 协议分发。
 
 ## 免责声明
 
-- 本项目仅仅是为中国大陆 HoYo 启动。
-- 本项目仅为学习项目。
-- 本项目不接受任何费用。
+- 本项目主要面向中国大陆国服游戏的启动与学习研究；当前实测覆盖原神国服与星铁国服。
+- 本项目仅为学习项目，不接受任何费用。
+- 第三方镜像由用户自行配置与选择，本项目不提供、不运营、不保证任何镜像的可用性与安全性。
 - 如若侵权，联系删除。
