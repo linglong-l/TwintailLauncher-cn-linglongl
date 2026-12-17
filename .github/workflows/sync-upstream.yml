@@ -1,0 +1,106 @@
+name: sync-upstream
+
+on:
+  schedule:
+    - cron: "23 19 * * *" # UTC 19:23 / Beijing 03:23
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only check and report, do not push"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: ${{ github.repository == 'linglong-l/TwintailLauncherCn' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: cn-linglongl
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sync upstream branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_URL: https://github.com/TwintailTeam/TwintailLauncher.git
+          # Explicit allowlist: never sync the fork-maintained development branch.
+          TARGET_BRANCHES: stable master cef-experimental
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_URL"
+          git remote set-url origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          git fetch --no-tags --prune upstream '+refs/heads/*:refs/remotes/upstream/*'
+          git fetch --no-tags --prune origin '+refs/heads/*:refs/remotes/origin/*'
+
+          summary="$GITHUB_STEP_SUMMARY"
+          echo "| Branch | Result | Old | New |" >> "$summary"
+          echo "| --- | --- | --- | --- |" >> "$summary"
+
+          failed=0
+
+          for branch in $TARGET_BRANCHES; do
+            if [[ "$branch" == "cn-linglongl" ]]; then
+              echo "| $branch | skipped (fork-maintained branch) | | |" >> "$summary"
+              continue
+            fi
+            if [[ ! "$branch" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::Invalid branch name: $branch"
+              exit 1
+            fi
+            if ! git show-ref --verify --quiet "refs/remotes/upstream/${branch}"; then
+              echo "| $branch | skipped (missing upstream) | | |" >> "$summary"
+              continue
+            fi
+
+            upstream_sha=$(git rev-parse "refs/remotes/upstream/${branch}")
+
+            if ! git show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
+              if [[ "$DRY_RUN" == "true" ]]; then
+                echo "| $branch | would create (dry run) | - | ${upstream_sha:0:7} |" >> "$summary"
+                continue
+              fi
+              git push origin "refs/remotes/upstream/${branch}:refs/heads/${branch}"
+              echo "| $branch | created | - | ${upstream_sha:0:7} |" >> "$summary"
+              continue
+            fi
+
+            origin_sha=$(git rev-parse "refs/remotes/origin/${branch}")
+
+            if [[ "$origin_sha" == "$upstream_sha" ]]; then
+              echo "| $branch | up to date | ${origin_sha:0:7} | ${upstream_sha:0:7} |" >> "$summary"
+              continue
+            fi
+
+            if ! git merge-base --is-ancestor "$origin_sha" "$upstream_sha"; then
+              echo "| $branch | diverged; skipped | ${origin_sha:0:7} | ${upstream_sha:0:7} |" >> "$summary"
+              echo "::warning::Branch $branch has diverged from upstream (fork ${origin_sha:0:7}, upstream ${upstream_sha:0:7}); refusing to force update"
+              failed=1
+              continue
+            fi
+
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "| $branch | would fast-forward (dry run) | ${origin_sha:0:7} | ${upstream_sha:0:7} |" >> "$summary"
+              continue
+            fi
+
+            git push origin "refs/remotes/upstream/${branch}:refs/heads/${branch}"
+            echo "| $branch | fast-forwarded | ${origin_sha:0:7} | ${upstream_sha:0:7} |" >> "$summary"
+          done
+
+          exit "$failed"
