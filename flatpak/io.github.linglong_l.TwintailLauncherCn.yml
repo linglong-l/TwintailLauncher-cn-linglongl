@@ -1,0 +1,82 @@
+# Flatpak 分发用 manifest（不发布到 Flathub，也不维护 Flatpak 仓库）。
+# 推荐使用 scripts/build_flatpak_bundle.sh 直接由已构建的 Tauri 产物生成 .flatpak bundle；
+# 本 manifest 供有 flatpak-builder/SDK 环境时从源码构建。
+id: io.github.linglong_l.TwintailLauncherCn
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: twintaillauncher
+
+finish-args:
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=all
+  - --share=ipc
+  - --share=network
+  - --allow=devel
+  - --allow=multiarch
+  - --allow=per-app-dev-shm
+  - --filesystem=~/GitProjects/game-manifests-cn:ro
+  - --filesystem=/media
+  - --filesystem=/run/media
+  - --filesystem=/mnt
+  - --filesystem=~/.var/app/com.valvesoftware.Steam
+  - --filesystem=~/.local/share/Steam
+  - --filesystem=~/.steam
+  - --filesystem=~/.local/share/applications
+  - --filesystem=~/.config/MangoHud:ro
+  - --filesystem=xdg-run/tray-icon:create
+  - --filesystem=xdg-run/gamescope-0:rw
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.FileManager1
+  - --talk-name=org.freedesktop.FileChooser
+  - --talk-name=org.freedesktop.Notifications
+  - --env=DBUS_FATAL_WARNINGS=0
+  - --env=PROTON_DEBUG_DIR=/var/tmp
+
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node20
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node20/bin
+
+modules:
+  - name: pnpm
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 pnpm /app/bin/pnpm
+    sources:
+      - type: file
+        url: https://github.com/pnpm/pnpm/releases/download/v10.13.1/pnpm-linuxstatic-x64
+        sha256: 67d1ca4bc720829cbfb5684073740cd13b0fa89e393ae8b10ade546892140a3b
+        dest-filename: pnpm
+        only-arches: [x86_64]
+      - type: file
+        url: https://github.com/pnpm/pnpm/releases/download/v10.13.1/pnpm-linuxstatic-arm64
+        sha256: c74cf42216832441967b56c3e17ae1d0171662706ba3a09bad6fadb51ec362aa
+        dest-filename: pnpm
+        only-arches: [aarch64]
+
+  - name: twintaillauncher
+    buildsystem: simple
+    build-commands:
+      - pnpm install --frozen-lockfile
+      - pnpm build:native --no-bundle
+      - install -Dm755 src-tauri/target/release/twintaillauncher /app/bin/twintaillauncher
+      - install -Dm644 flatpak/io.github.linglong_l.TwintailLauncherCn.desktop /app/share/applications/io.github.linglong_l.TwintailLauncherCn.desktop
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.linglong_l.TwintailLauncherCn.png
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.linglong_l.TwintailLauncherCn.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256@2/apps/io.github.linglong_l.TwintailLauncherCn.png
+      - install -Dm644 flatpak/io.github.linglong_l.TwintailLauncherCn.metainfo.xml /app/share/metainfo/io.github.linglong_l.TwintailLauncherCn.metainfo.xml
+      - install -Dm755 src-tauri/target/release/resources/winetricks /app/lib/twintaillauncher/resources/winetricks
+      - install -Dm755 src-tauri/target/release/resources/reaper /app/lib/twintaillauncher/resources/reaper
+      - install -Dm644 src-tauri/target/release/resources/hkrpg_patch.dll /app/lib/twintaillauncher/resources/hkrpg_patch.dll
+      - install -Dm644 src-tauri/target/release/resources/suspend_start.exe /app/lib/twintaillauncher/resources/suspend_start.exe
+      - mkdir -p /app/lib/twintaillauncher/resources/locales
+      - cp -r src-tauri/target/release/resources/locales/. /app/lib/twintaillauncher/resources/locales/
+      - install -Dm644 LICENSE /app/share/licenses/io.github.linglong_l.TwintailLauncherCn/LICENSE
+    sources:
+      - type: git
+        url: https://github.com/linglong-l/TwintailLauncherCn.git
+        branch: cn-linglongl

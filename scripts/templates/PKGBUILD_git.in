@@ -11,7 +11,7 @@ optdepends=@OPTDEPENDS@
 makedepends=@MAKEDEPENDS@
 provides=("${_pkgname}")
 conflicts=("${_pkgname}" "twintaillauncher-bin")
-source=("${_pkgname}::git+${url}.git#branch=master")
+source=("${_pkgname}::git+${url}.git#branch=@GIT_BRANCH@")
 sha256sums=('SKIP')
 options=('!lto' '!debug')
 

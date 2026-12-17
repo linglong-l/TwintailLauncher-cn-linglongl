@@ -5,6 +5,9 @@ ttl-bin/
 ttl-stable-src/
 ttl-git/
 flathub/
+dist-packages/
+flatpak/build/
+flatpak/repo/
 
 # Logs
 logs
@@ -31,3 +34,20 @@ dist-ssr
 *.sln
 *.sw?
 
+# AI / agent tooling
+.trae/
+.cursor/
+.claude/
+.codex/
+.windsurf/
+.roo/
+.cline/
+.kiro/
+.gemini/
+.aider*
+.continue/
+.opencode/
+opencode.jsonc
+
+# Local analysis artifacts
+TwintailLauncher_all_issues.md

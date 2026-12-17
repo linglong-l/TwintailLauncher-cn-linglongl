@@ -1,7 +1,7 @@
 pkgname=twintaillauncher
 pkgver=@PKGVER@
 pkgrel=1
-_dirname="TwintailLauncher-ttl-v${pkgver}"
+_dirname="@REPO_NAME@-ttl-v${pkgver}"
 pkgdesc='@PKGDESC@'
 arch=@ARCH@
 license=@LICENSE@
