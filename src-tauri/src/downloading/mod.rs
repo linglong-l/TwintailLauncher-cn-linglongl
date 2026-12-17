@@ -23,7 +23,7 @@ pub struct RunnerDownloadPayload {
     pub runner_version: String,
     pub runner_url: String,
     pub runner_path: String,
-    pub runner_hash: String
+    pub runner_hash: String,
 }
 
 #[cfg(target_os = "linux")]
@@ -87,20 +87,66 @@ impl QueueJobPayload {
             #[cfg(target_os = "linux")]
             QueueJobPayload::Steamrt4(_) => "SteamLinuxRuntime 4".to_string(),
             QueueJobPayload::XXMI(_) => "XXMI Modding Tool".to_string(),
-            QueueJobPayload::Extras(p) => {
-                match p.package_type.as_str() {
-                    "keqing_unlock" => "FPS Unlocker".to_string(),
-                    "xxmi" => "XXMI".to_string(),
-                    "gimi" => "XXMI - GIMI".to_string(),
-                    "srmi" => "XXMI - SRMI".to_string(),
-                    "zzmi" => "XXMI - ZZMI".to_string(),
-                    "himi" => "XXMI - HIMI".to_string(),
-                    "wwmi" => "XXMI - WWMI".to_string(),
-                    "ssmi" => "XXMI - SSMI".to_string(),
-                    "efmi" => "XXMI - EFMI".to_string(),
-                    _ => p.package_type.clone(),
-                }
+            QueueJobPayload::Extras(p) => match p.package_type.as_str() {
+                "keqing_unlock" => "FPS Unlocker".to_string(),
+                "xxmi" => "XXMI".to_string(),
+                "gimi" => "XXMI - GIMI".to_string(),
+                "srmi" => "XXMI - SRMI".to_string(),
+                "zzmi" => "XXMI - ZZMI".to_string(),
+                "himi" => "XXMI - HIMI".to_string(),
+                "wwmi" => "XXMI - WWMI".to_string(),
+                "ssmi" => "XXMI - SSMI".to_string(),
+                "efmi" => "XXMI - EFMI".to_string(),
+                _ => p.package_type.clone(),
+            },
+        }
+    }
+}
+
+pub fn collect_version_urls(v: &crate::utils::models::GameVersion) -> Vec<String> {
+    let mut urls = Vec::new();
+    urls.extend(v.game.full.iter().map(|e| e.file_url.clone()));
+    urls.extend(v.game.diff.iter().map(|e| e.file_url.clone()));
+    urls.extend(v.audio.full.iter().map(|e| e.file_url.clone()));
+    urls.extend(v.audio.diff.iter().map(|e| e.file_url.clone()));
+    for url in [
+        &v.metadata.res_list_url,
+        &v.metadata.diff_list_url.game,
+        &v.metadata.diff_list_url.en_us,
+        &v.metadata.diff_list_url.zh_cn,
+        &v.metadata.diff_list_url.ja_jp,
+        &v.metadata.diff_list_url.ko_kr,
+    ] {
+        if !url.is_empty() {
+            urls.push(url.clone());
+        }
+    }
+    urls
+}
+
+pub fn collect_preload_urls(p: &crate::utils::models::GamePreload) -> Vec<String> {
+    let mut urls = Vec::new();
+    if let Some(ref md) = p.metadata {
+        for url in [
+            &md.res_list_url,
+            &md.diff_list_url.game,
+            &md.diff_list_url.en_us,
+            &md.diff_list_url.zh_cn,
+            &md.diff_list_url.ja_jp,
+            &md.diff_list_url.ko_kr,
+        ] {
+            if !url.is_empty() {
+                urls.push(url.clone());
             }
         }
     }
+    if let Some(ref game) = p.game {
+        urls.extend(game.full.iter().map(|e| e.file_url.clone()));
+        urls.extend(game.diff.iter().map(|e| e.file_url.clone()));
+    }
+    if let Some(ref audio) = p.audio {
+        urls.extend(audio.full.iter().map(|e| e.file_url.clone()));
+        urls.extend(audio.diff.iter().map(|e| e.file_url.clone()));
+    }
+    urls
 }

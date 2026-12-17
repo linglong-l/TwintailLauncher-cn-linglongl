@@ -145,7 +145,7 @@ pub async fn override_manifest_url<R: Runtime>(app: AppHandle<R>, filename: Stri
 
 #[tauri::command]
 pub fn clear_manifest_override<R: Runtime>(app: AppHandle<R>, filename: String) -> Option<bool> {
-    let data_path = app.path().app_data_dir().unwrap();
+    let data_path = crate::utils::app_data_dir(&app).unwrap();
     let manifests_path = data_path.join("manifests");
     for d in std::fs::read_dir(&manifests_path).ok()? {
         let p = d.ok()?.path();

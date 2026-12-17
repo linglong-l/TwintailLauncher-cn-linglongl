@@ -1,6 +1,15 @@
-export type QueueJobKind = 'game_download' | 'game_update' | 'game_preload' | 'game_repair' | 'runner_download' | 'steamrt_download' | 'steamrt4_download' | 'xxmi_download' | 'extras_download';
+export type QueueJobKind =
+  | "game_download"
+  | "game_update"
+  | "game_preload"
+  | "game_repair"
+  | "runner_download"
+  | "steamrt_download"
+  | "steamrt4_download"
+  | "xxmi_download"
+  | "extras_download";
 
-export type QueueJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'paused';
+export type QueueJobStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "paused";
 
 export interface QueueJobView {
   id: string;
@@ -8,6 +17,7 @@ export interface QueueJobView {
   installId: string;
   name: string;
   status: QueueJobStatus;
+  error?: string | null;
 }
 
 export interface DownloadQueueStatePayload {
@@ -20,7 +30,8 @@ export interface DownloadQueueStatePayload {
   pausingInstalls?: string[];
 }
 
-export type DownloadPhase = 'verifying' | 'downloading' | 'installing' | 'extracting' | 'validating' | 'moving' | 'idle';
+export type DownloadPhase =
+  "verifying" | "downloading" | "installing" | "extracting" | "validating" | "moving" | "idle";
 
 export interface DownloadJobProgress {
   jobId: string;

@@ -139,10 +139,20 @@ export default function SettingsPage({ settings, fetchSettings, setCurrentPage, 
                                 label={translate("launcher_settings.general.github_mirror.label")}
                                 description={translate("launcher_settings.general.github_mirror.description")}
                                 helpText={translate("launcher_settings.general.github_mirror.help")}
-                                placeholder="https://v4.gh-proxy.org/https://github.com"
+                                placeholder="https://mirror.example/https://github.com"
                                 value={settings.github_mirror_prefix ?? ""}
                                 onChange={(e) => updateSetting("github_mirror_prefix", e.target.value)}
                             />
+                            <div className="flex justify-end -mt-2">
+                                <button
+                                    type="button"
+                                    disabled={!settings.github_mirror_prefix}
+                                    onClick={() => updateSetting("github_mirror_prefix", "")}
+                                    className="px-3 py-1.5 text-xs rounded-lg border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    {translate("launcher_settings.general.github_mirror.disable")}
+                                </button>
+                            </div>
                             {/*<ModernToggle
                                 label="Auto-update 3rd Party Repos"
                                 description="Automatically update third-party repositories and their manifests on startup."

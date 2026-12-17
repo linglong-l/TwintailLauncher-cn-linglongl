@@ -4,7 +4,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { Events } from "../constants/events.ts";
 import { registerEvents } from "./events.ts";
 import { translate } from "../utils/i18n";
-import { isLinux, clearFailedImages, getFailedImageCount, isImagePreloaded } from "../utils/imagePreloader.ts";
+import {
+  isLinux,
+  clearFailedImages,
+  getFailedImageCount,
+  isImagePreloaded,
+} from "../utils/imagePreloader.ts";
 import { showDialogAsync } from "../context/DialogContext.tsx";
 
 const IMAGE_PRELOAD_TIMEOUT_MS = 20000;
@@ -30,8 +35,12 @@ export async function checkNetworkConnectivity(): Promise<NetworkStatus> {
  */
 export async function handleNetworkIssue(status: NetworkStatus): Promise<boolean> {
   const isOffline = status.status === "offline";
-  const title = isOffline ? translate("network.no_internet_title") : translate("network.slow_internet_title");
-  const message = isOffline ? translate("network.no_internet_message") : translate("network.slow_internet_message");
+  const title = isOffline
+    ? translate("network.no_internet_title")
+    : translate("network.slow_internet_title");
+  const message = isOffline
+    ? translate("network.no_internet_message")
+    : translate("network.slow_internet_message");
 
   const buttonIndex = await showDialogAsync({
     type: "warning",
@@ -61,7 +70,7 @@ export interface LoaderOptions {
   preloadImages: (
     images: string[],
     onProgress: (loaded: number, total: number) => void,
-    preloaded: Set<string>
+    preloaded: Set<string>,
   ) => Promise<void>;
   preloadedBackgrounds: Set<string>;
   setProgress: SetProgressFn;
@@ -97,7 +106,7 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
       if (cancelled) return;
 
       // Small delay to let React mount DialogProvider
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       if (cancelled) return;
 
@@ -143,19 +152,33 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
       }
 
       if (cancelled) return;
-      if (limitedMode) {opts.setProgress(5, translate("network.limited_mode") + "...");}
+      if (limitedMode) {
+        opts.setProgress(5, translate("network.limited_mode") + "...");
+      }
 
       if (cancelled) return;
       opts.setProgress(5, translate("loading_screen.initializing"));
 
+      // Sync manifest repositories after the dialog listener is ready so mirror prompts can be shown.
+      try {
+        await invoke<boolean>("sync_startup_repositories");
+      } catch (e) {
+        console.error("Error during startup repository sync:", e);
+      }
+      if (cancelled) return;
+
       // Check if we should update the app
-      invoke<boolean>("check_app_update").then(updateAvailable => {
-        if (updateAvailable) opts.applyEventState({ updateAvailable: true });
-      }).catch(() => {});
+      invoke<boolean>("check_app_update")
+        .then((updateAvailable) => {
+          if (updateAvailable) opts.applyEventState({ updateAvailable: true });
+        })
+        .catch(() => {});
 
       // Step 1+2: Repositories (settings already loaded above)
       try {
-        await opts.fetchRepositories().catch(e => { console.error("Error loading repositories:", e); });
+        await opts.fetchRepositories().catch((e) => {
+          console.error("Error loading repositories:", e);
+        });
         // Load runners if application is running on Linux (all independent, fetch in parallel)
         if (window.navigator.platform.includes("Linux")) {
           await Promise.all([
@@ -184,21 +207,29 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
       // Step 4: Preload images (backgrounds + icons) including installed assets for older/different versions
       // Also preload live/dynamic backgrounds for smooth transitions
       const games = opts.getGamesInfo() || [];
-      const installs = opts.getInstalls ? (opts.getInstalls() || []) : [];
-      const gameBackgrounds: string[] = games.map((g: any) => g?.assets?.game_background).filter(Boolean);
+      const installs = opts.getInstalls ? opts.getInstalls() || [] : [];
+      const gameBackgrounds: string[] = games
+        .map((g: any) => g?.assets?.game_background)
+        .filter(Boolean);
       // Skip live backgrounds on Linux - video backgrounds not supported
-      const gameLiveBackgrounds: string[] = isLinux ? [] : games.map((g: any) => g?.assets?.game_live_background).filter(Boolean);
+      const gameLiveBackgrounds: string[] = isLinux
+        ? []
+        : games.map((g: any) => g?.assets?.game_live_background).filter(Boolean);
       const gameIcons: string[] = games.map((g: any) => g?.assets?.game_icon).filter(Boolean);
-      const installBackgrounds: string[] = installs.map((i: any) => i?.game_background).filter(Boolean);
+      const installBackgrounds: string[] = installs
+        .map((i: any) => i?.game_background)
+        .filter(Boolean);
       const installIcons: string[] = installs.map((i: any) => i?.game_icon).filter(Boolean);
       // Deduplicate all URLs - live backgrounds are preloaded first for immediate use (if not on Linux)
-      const images = Array.from(new Set([
-        ...gameLiveBackgrounds,
-        ...gameBackgrounds,
-        ...gameIcons,
-        ...installBackgrounds,
-        ...installIcons
-      ]));
+      const images = Array.from(
+        new Set([
+          ...gameLiveBackgrounds,
+          ...gameBackgrounds,
+          ...gameIcons,
+          ...installBackgrounds,
+          ...installIcons,
+        ]),
+      );
       try {
         await Promise.race([
           opts.preloadImages(
@@ -206,19 +237,26 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
             (loaded, total) => {
               if (cancelled) return;
               const progress = 75 + Math.round((loaded / total) * 25);
-              opts.setProgress(progress, `${translate("loading_screen.preloading_assets")} (${loaded}/${total})`);
+              opts.setProgress(
+                progress,
+                `${translate("loading_screen.preloading_assets")} (${loaded}/${total})`,
+              );
             },
-            opts.preloadedBackgrounds
+            opts.preloadedBackgrounds,
           ),
           // timeout
           new Promise<void>((resolve) => {
             setTimeout(() => {
-              console.warn(`Image preloading did not finish within ${IMAGE_PRELOAD_TIMEOUT_MS}ms, continuing startup.`);
+              console.warn(
+                `Image preloading did not finish within ${IMAGE_PRELOAD_TIMEOUT_MS}ms, continuing startup.`,
+              );
               resolve();
             }, IMAGE_PRELOAD_TIMEOUT_MS);
           }),
         ]);
-      } catch (e) { console.error("Error during image preloading:", e); }
+      } catch (e) {
+        console.error("Error during image preloading:", e);
+      }
       if (cancelled) return;
       opts.setProgress(100, translate("loading_screen.initializing"));
 
@@ -238,7 +276,7 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
               opts.getCurrentInstall,
               opts.fetchInstallResumeStates,
               opts.fetchInstalledRunners,
-              opts.fetchSteamRTStatus
+              opts.fetchSteamRTStatus,
             );
             if (ns !== undefined) opts.applyEventState(ns);
           });
@@ -248,8 +286,8 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
         // Fetch current download queue state to sync after refresh
         // This ensures ongoing downloads are visible immediately after frontend reload
         try {
-          const { invoke } = await import('@tauri-apps/api/core');
-          const currentQueueState = await invoke<any | null>('get_download_queue_state');
+          const { invoke } = await import("@tauri-apps/api/core");
+          const currentQueueState = await invoke<any | null>("get_download_queue_state");
           if (currentQueueState && !cancelled) {
             opts.applyEventState({ downloadQueueState: currentQueueState });
           }
@@ -270,7 +308,9 @@ export function startInitialLoad(opts: LoaderOptions): LoaderController {
       cancelled = true;
       // Unregister all listeners
       unlistenFns.forEach((fn) => {
-        try { fn(); } catch { }
+        try {
+          fn();
+        } catch {}
       });
     },
   };
@@ -289,13 +329,25 @@ export class NetworkMonitor {
   private previousStatus: NetworkStatus["status"] = "online";
   private consecutiveFailures = 0;
   private static readonly FAILURE_THRESHOLD = 3;
-  private recoveryOpts: Pick<LoaderOptions, 'fetchRepositories' | 'fetchCompatibilityVersions' | 'fetchCompatibilityVersionsFiltered' | 'fetchInstalledRunners' | 'fetchSteamRTStatus' | 'getGamesInfo' | 'getInstalls' | 'preloadImages' | 'preloadedBackgrounds' | 'applyEventState'> | null = null;
+  private recoveryOpts: Pick<
+    LoaderOptions,
+    | "fetchRepositories"
+    | "fetchCompatibilityVersions"
+    | "fetchCompatibilityVersionsFiltered"
+    | "fetchInstalledRunners"
+    | "fetchSteamRTStatus"
+    | "getGamesInfo"
+    | "getInstalls"
+    | "preloadImages"
+    | "preloadedBackgrounds"
+    | "applyEventState"
+  > | null = null;
 
   constructor(
     onStatusChange: (status: NetworkStatus, isRecovering: boolean) => void,
     onRecoveryProgress: RecoveryProgressCallback,
     checkIntervalMs: number = 15000, // Check every 15 seconds
-    onConnectivityLost?: () => void
+    onConnectivityLost?: () => void,
   ) {
     this.onStatusChange = onStatusChange;
     this.onRecoveryProgress = onRecoveryProgress;
@@ -348,7 +400,11 @@ export class NetworkMonitor {
 
     // Only trigger connectivity loss after consecutive failures to avoid false positives
     // during download congestion or transient network hiccups
-    if (this.previousStatus === "online" && status.status !== "online" && this.consecutiveFailures >= NetworkMonitor.FAILURE_THRESHOLD) {
+    if (
+      this.previousStatus === "online" &&
+      status.status !== "online" &&
+      this.consecutiveFailures >= NetworkMonitor.FAILURE_THRESHOLD
+    ) {
       if (this.onConnectivityLost) {
         this.onConnectivityLost();
       }
@@ -373,13 +429,23 @@ export class NetworkMonitor {
     if (this.isRecovering || !this.recoveryOpts) return false;
 
     this.isRecovering = true;
-    this.onRecoveryProgress({ phase: "checking", current: 0, total: 0, message: translate("network.checking") });
+    this.onRecoveryProgress({
+      phase: "checking",
+      current: 0,
+      total: 0,
+      message: translate("network.checking"),
+    });
 
     try {
       // Check connectivity first
       const status = await checkNetworkConnectivity();
       if (status.status !== "online") {
-        this.onRecoveryProgress({ phase: "idle", current: 0, total: 0, message: translate("network.still_offline") });
+        this.onRecoveryProgress({
+          phase: "idle",
+          current: 0,
+          total: 0,
+          message: translate("network.still_offline"),
+        });
         this.isRecovering = false;
         return false;
       }
@@ -392,7 +458,12 @@ export class NetworkMonitor {
       }
 
       // Reload repositories
-      this.onRecoveryProgress({ phase: "loading_repos", current: 0, total: 1, message: translate("network.loading_repos") });
+      this.onRecoveryProgress({
+        phase: "loading_repos",
+        current: 0,
+        total: 1,
+        message: translate("network.loading_repos"),
+      });
       try {
         await this.recoveryOpts.fetchRepositories();
         if (window.navigator.platform.includes("Linux")) {
@@ -416,20 +487,28 @@ export class NetworkMonitor {
 
       // Preload images
       const games = this.recoveryOpts.getGamesInfo() || [];
-      const installs = this.recoveryOpts.getInstalls ? (this.recoveryOpts.getInstalls() || []) : [];
-      const gameBackgrounds: string[] = games.map((g: any) => g?.assets?.game_background).filter(Boolean);
-      const gameLiveBackgrounds: string[] = isLinux ? [] : games.map((g: any) => g?.assets?.game_live_background).filter(Boolean);
+      const installs = this.recoveryOpts.getInstalls ? this.recoveryOpts.getInstalls() || [] : [];
+      const gameBackgrounds: string[] = games
+        .map((g: any) => g?.assets?.game_background)
+        .filter(Boolean);
+      const gameLiveBackgrounds: string[] = isLinux
+        ? []
+        : games.map((g: any) => g?.assets?.game_live_background).filter(Boolean);
       const gameIcons: string[] = games.map((g: any) => g?.assets?.game_icon).filter(Boolean);
-      const installBackgrounds: string[] = installs.map((i: any) => i?.game_background).filter(Boolean);
+      const installBackgrounds: string[] = installs
+        .map((i: any) => i?.game_background)
+        .filter(Boolean);
       const installIcons: string[] = installs.map((i: any) => i?.game_icon).filter(Boolean);
 
-      const allImages = Array.from(new Set([
-        ...gameLiveBackgrounds,
-        ...gameBackgrounds,
-        ...gameIcons,
-        ...installBackgrounds,
-        ...installIcons
-      ]));
+      const allImages = Array.from(
+        new Set([
+          ...gameLiveBackgrounds,
+          ...gameBackgrounds,
+          ...gameIcons,
+          ...installBackgrounds,
+          ...installIcons,
+        ]),
+      );
 
       // Filter to only images not already confirmed as successfully preloaded
       const imagesToLoad = allImages.filter((img) => !isImagePreloaded(img));
@@ -439,7 +518,7 @@ export class NetworkMonitor {
           phase: "loading_images",
           current: 0,
           total: imagesToLoad.length,
-          message: `${translate("network.loading_images")} (0/${imagesToLoad.length})`
+          message: `${translate("network.loading_images")} (0/${imagesToLoad.length})`,
         });
 
         try {
@@ -451,10 +530,10 @@ export class NetworkMonitor {
                   phase: "loading_images",
                   current: loaded,
                   total,
-                  message: `${translate("network.loading_images")} (${loaded}/${total})`
+                  message: `${translate("network.loading_images")} (${loaded}/${total})`,
                 });
               },
-              this.recoveryOpts.preloadedBackgrounds
+              this.recoveryOpts.preloadedBackgrounds,
             ),
             new Promise<void>((resolve) => {
               setTimeout(() => {
@@ -469,7 +548,12 @@ export class NetworkMonitor {
       }
 
       // Recovery complete
-      this.onRecoveryProgress({ phase: "complete", current: 0, total: 0, message: translate("network.connected") });
+      this.onRecoveryProgress({
+        phase: "complete",
+        current: 0,
+        total: 0,
+        message: translate("network.connected"),
+      });
       this.recoveryOpts.applyEventState({ limitedMode: false, networkStatus: "online" });
 
       // Reset to idle after a short delay
@@ -481,7 +565,12 @@ export class NetworkMonitor {
       return true;
     } catch (e) {
       console.error("Recovery failed:", e);
-      this.onRecoveryProgress({ phase: "idle", current: 0, total: 0, message: translate("network.recovery_failed") });
+      this.onRecoveryProgress({
+        phase: "idle",
+        current: 0,
+        total: 0,
+        message: translate("network.recovery_failed"),
+      });
       this.isRecovering = false;
       return false;
     }

@@ -12,6 +12,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>, install: LauncherInstall, gm: GameMa
         "hk4e_global" => "hk4e_icon",
         "hk4e_cn" => "hk4e_icon",
         "hkrpg_global" => "hkrpg_icon",
+        "hkrpg_cn" => "hkrpg_icon",
         "nap_global" => "nap_icon",
         "bh3_global" => "bh3_icon",
         "abc_global" => "abc_icon",
